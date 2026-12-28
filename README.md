@@ -1,0 +1,9 @@
+# Kookaburra
+
+KK's daily briefing, as an installable web app: https://kkarageorge.github.io/Kookaburra/
+
+- Same sign-in and Supabase table as Platypus (`public.platypus_docs`, owner-only). Collections: `kb-briefing` (doc `today` = the briefing JSON built by the 5:45 routine), `kb-priorities`, `kb-stats` (`adrev`, `tcg`, `numbat`), `kb-done` (ticks), `kb-inbox` (Tell Claude notes: status new → seen → done with `reply`).
+- `platypus.js` and `vendor/` are copies from the Platypus repo (sign-in + Supabase runtime). Copy them again when Platypus changes them.
+- `index.html` is built from the Kookaburra source in the governance project files (head.html + tail.html); the same code runs in the Claude artifact.
+- Bump `CACHE` in `sw.js` on each change.
+- It lives in its own repo so it installs as its own app: under /Platypus/ the installed Platypus app claimed its links.
