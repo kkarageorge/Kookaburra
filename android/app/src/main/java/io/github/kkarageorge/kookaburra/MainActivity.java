@@ -71,11 +71,11 @@ public class MainActivity extends Activity {
       v.setPadding(i.left, i.top, i.right, i.bottom);
       return android.view.WindowInsets.CONSUMED;
     });
-    // the page is always light (Power BI look): charcoal status bar like its header, light navigation bar
-    frame.setBackgroundColor(Color.rgb(0x3C, 0x3B, 0x3B));
-    getWindow().setStatusBarColor(Color.rgb(0x3C, 0x3B, 0x3B));
+    // the page is always light; the header is white like all KK's apps (30-Dec), so a white status bar with dark icons
+    frame.setBackgroundColor(Color.WHITE);
+    getWindow().setStatusBarColor(Color.WHITE);
     getWindow().setNavigationBarColor(Color.rgb(0xF5, 0xF5, 0xF5));
-    getWindow().getInsetsController().setSystemBarsAppearance(android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+    getWindow().getInsetsController().setSystemBarsAppearance(android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
         android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
     setContentView(frame);
     frame.requestApplyInsets();
