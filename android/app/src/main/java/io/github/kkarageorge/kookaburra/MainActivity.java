@@ -30,6 +30,8 @@ public class MainActivity extends Activity {
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
     web = new WebView(this);
+    web.setVerticalScrollBarEnabled(false);
+    web.setHorizontalScrollBarEnabled(false);
     web.setBackgroundColor(Color.rgb(0xF5, 0xF5, 0xF5));
     WebSettings s = web.getSettings();
     s.setJavaScriptEnabled(true);
