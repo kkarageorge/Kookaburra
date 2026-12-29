@@ -9,7 +9,7 @@ adb shell am start -W -n $P/.MainActivity --ez selfTest true
 ok=1
 for i in $(seq 1 30); do
   sleep 2
-  adb logcat -d -s KookaburraTest:I KookaburraTest:E KookaburraMorning:I KookaburraAudio:I AndroidRuntime:E > emulator-log.txt 2>/dev/null
+  adb logcat -d -s KookaburraTest:V KookaburraMorning:I KookaburraAudio:I AndroidRuntime:E > emulator-log.txt 2>/dev/null
   if grep -q "FATAL EXCEPTION" emulator-log.txt; then echo "App crashed"; ok=0; break; fi
   if grep -q "RESULT" emulator-log.txt; then break; fi
 done
