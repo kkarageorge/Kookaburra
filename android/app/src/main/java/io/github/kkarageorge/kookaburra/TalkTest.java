@@ -19,4 +19,16 @@ final class TalkTest {
     android.util.Log.i(TalkService.TAG, "goodbye check " + ok);
     if (car) { BriefingService.testTalk = true; a.startService(new Intent(a, BriefingService.class)); }
   }
+
+  /** Android sends media buttons to the app that last played sound, so play two silent seconds first. */
+  static void beHeard() {
+    byte[] quiet = new byte[16000 * 2 * 2];
+    android.media.AudioTrack t = new android.media.AudioTrack.Builder()
+        .setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).build())
+        .setAudioFormat(new android.media.AudioFormat.Builder().setSampleRate(16000).setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+            .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build())
+        .setTransferMode(android.media.AudioTrack.MODE_STATIC).setBufferSizeInBytes(quiet.length).build();
+    t.write(quiet, 0, quiet.length); t.play();
+    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(t::release, 2500);
+  }
 }

@@ -248,7 +248,7 @@ public class BriefingService extends MediaBrowserServiceCompat {
   }
 
   @Override public int onStartCommand(Intent i, int f, int id) {
-    if (testTalk) { testTalk = false; talkLast = true; setState(PlaybackStateCompat.STATE_PAUSED, null); }
+    if (testTalk) { testTalk = false; talkLast = true; setState(PlaybackStateCompat.STATE_PAUSED, null); TalkTest.beHeard(); }
     androidx.media.session.MediaButtonReceiver.handleIntent(session, i);
     return START_NOT_STICKY;
   }
