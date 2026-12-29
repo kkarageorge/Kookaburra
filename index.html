@@ -122,6 +122,14 @@ ul.rows{list-style:none;margin:0;padding:0}
 footer{font-size:13px;color:var(--hint);padding:14px 2px 0;line-height:1.45}
 #toast{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:min(92vw,520px);background:var(--toast);color:var(--toast-fg);border-radius:6px;padding:10px 14px;font-size:15px;z-index:9;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 #toast:empty{display:none}
+/* bottom tabs: jump to a section (same pattern as Card Deals) */
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:8;display:flex;justify-content:center;gap:4px;padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));background:var(--bar);border-top:1px solid #2A2929}
+#tabs[hidden],#tabs.kb{display:none}
+#tabs a{flex:1;min-width:0;max-width:200px;display:grid;place-items:center;min-height:44px;padding:0 4px;border-radius:6px;color:#E6E6E6;text-decoration:none;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tabs a[aria-current]{background:var(--accent);color:var(--accent-fg)}
+@media(max-width:420px){#tabs a{font-size:13px}}
+main section.panel,#side{scroll-margin-top:64px}
+#toast{bottom:calc(68px + env(safe-area-inset-bottom,0px))!important}
 </style></head>
 <body>
 <header id="bar"><img class="logo" src="icons/icon-192.png" width="34" height="34" alt="Kookaburra"><span class="bt">Kookaburra</span><span class="hd" id="hd"></span><span class="stamp" id="stamp"></span></header>
@@ -145,6 +153,7 @@ footer{font-size:13px;color:var(--hint);padding:14px 2px 0;line-height:1.45}
 </main>
 <footer id="foot"></footer>
 </div>
+<nav id="tabs" aria-label="Sections" hidden></nav>
 <div id="toast" role="status" aria-live="polite"></div>
 <script type="application/json" id="data">
 /*DATA-START*/
@@ -295,7 +304,28 @@ function placeAsk(){
  if(!li){askEl.remove();openKey='';return}
  if(askEl.parentNode!==li)li.appendChild(askEl);
 }
-function draw(){reg.clear();safe('priorities',drawPrio);safe('to do',drawLists);safe('projects',drawSide);placeAsk()}
+function draw(){reg.clear();safe('priorities',drawPrio);safe('to do',drawLists);safe('projects',drawSide);placeAsk();safe('tabs',drawTabs)}
+const TABS=[['prio','Top'],['todo','To do'],['today','Today'],['coming','Coming up','Coming'],['side','Projects']];
+let tabSig='',tabAt='',tabLock=0;
+function tabTargets(){return TABS.filter(([id])=>{const el=$(id);return el&&!el.hidden&&(id!=='side'||el.children.length)})}
+function drawTabs(){const nav=$('tabs'),list=tabTargets(),narrow=innerWidth<=420;
+ const sig=list.map(x=>x[0]).join()+narrow;
+ if(sig!==tabSig){tabSig=sig;tabAt="";nav.innerHTML=list.map(([id,l,s])=>`<a href="#${id}" data-t="${id}">${esc(narrow&&s?s:l)}</a>`).join('')}
+ nav.hidden=list.length<2;markTab()}
+function markTab(){if(Date.now()<tabLock)return;const list=tabTargets();if(!list.length)return;
+ let cur=list[0][0];const line=innerHeight*0.35;
+ for(const [id] of list){if($(id).getBoundingClientRect().top<=line)cur=id}
+ if(innerHeight+scrollY>=document.documentElement.scrollHeight-4)cur=list[list.length-1][0];
+ if(cur===tabAt)return;tabAt=cur;
+ for(const a of $('tabs').children){if(a.dataset.t===cur)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')}}
+$('tabs').addEventListener('click',ev=>{const a=ev.target.closest('a[data-t]');if(!a)return;ev.preventDefault();
+ const el=$(a.dataset.t);tabAt='';tabLock=Date.now()+900;
+ for(const b of $('tabs').children){if(b===a)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')}
+ el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})});
+addEventListener('scroll',()=>markTab(),{passive:true});
+addEventListener('resize',()=>{tabSig='';drawTabs()});
+document.addEventListener('focusin',e=>{if(e.target.tagName==='TEXTAREA')$('tabs').classList.add('kb')});
+document.addEventListener('focusout',e=>{if(e.target.tagName==='TEXTAREA')$('tabs').classList.remove('kb')});
 
 /* ---------- Tell Claude box: one element, moved, never rebuilt ---------- */
 const askEl=document.createElement('div');askEl.className='ask';
