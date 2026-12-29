@@ -1,5 +1,5 @@
 /* Kookaburra service worker: lets the app install and open fast. Pages and code come from the network first, so updates show at once; the cache is only a fallback when offline. Data never goes through here. */
-const CACHE="kookaburra-v3";
+const CACHE="kookaburra-v4";
 const SHELL=["./","index.html","manifest.webmanifest","platypus.js","vendor/supabase.js","icons/icon-192.png","icons/icon-512.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith("kookaburra-")&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
