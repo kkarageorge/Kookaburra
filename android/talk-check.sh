@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Emulator check for Talk to Claude. Scripted words and a canned answer; the call, microphone and voice are real.
+# 1: started from the phone's icon. 2: started by a media button with the app in the background, as Android Auto does.
+set -u
+P=io.github.kkarageorge.kookaburra
+ok=1
+one() { # name, seconds
+  for i in $(seq 1 "$2"); do sleep 1; adb logcat -d -s KookaburraTalk:V KookaburraAudio:V AndroidRuntime:E > "talk-$1.txt"; grep -qE "ended:|FATAL" "talk-$1.txt" && break
+    [ "$i" = 7 ] && { adb shell dumpsys telecom | grep -iE "kookaburra" | head -5 > "talk-$1-call.txt"; adb exec-out screencap -p > "talk-$1.png"; }
+  done
+  echo "=== $1"; cat "talk-$1.txt" "talk-$1-call.txt"
+  grep -q "goodbye check true" "talk-$1.txt" || { echo "$1: goodbye check failed"; ok=0; }
+  grep -q "call active" "talk-$1.txt" || { echo "$1: the phone didn't accept the call"; ok=0; }
+  grep -q "silenced=false" "talk-$1.txt" || { echo "$1: no microphone"; ok=0; }
+  [ "$(grep -c "say [0-9]* letters" "talk-$1.txt")" -ge 5 ] || { echo "$1: not everything was spoken"; ok=0; }
+  grep -q "ended: goodbye" "talk-$1.txt" || { echo "$1: the call didn't end by itself"; ok=0; }
+  grep -q FATAL "talk-$1.txt" && { echo "$1: crashed"; ok=0; }
+  adb shell dumpsys telecom | grep -A3 "mCalls:" | grep -qi kookaburra && { echo "$1: call left open"; ok=0; }
+}
+adb shell am force-stop $P; adb logcat -c
+adb shell am start -W -n $P/.TalkActivity --ez talkTest true
+one phone 60
+adb shell am force-stop $P; adb logcat -c
+adb shell am start -W -n $P/.TalkActivity --ez carTest true
+sleep 3; adb shell input keyevent KEYCODE_HOME; sleep 20
+adb shell dumpsys media_session | grep -iE "kookaburra|button session" | head
+adb shell cmd media_session dispatch play
+one car 60
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST https://kigbyxxmhxxfdqqacrfc.supabase.co/functions/v1/claude-talk)
+echo "Claude's side answers a stranger with $code"; [ "$code" = 401 ] || ok=0
+[ $ok = 1 ] && echo "Talk check passed" || exit 1
