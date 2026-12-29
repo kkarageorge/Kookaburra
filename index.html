@@ -19,7 +19,7 @@
 --font:"Segoe UI","Segoe UI Web (West European)",-apple-system,BlinkMacSystemFont,Roboto,"Helvetica Neue",Arial,sans-serif}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--fg)}
-body{font-family:var(--font);font-size:16px;line-height:1.5;overflow-x:clip;padding-bottom:72px}
+body{font-family:var(--font);font-size:16px;line-height:1.5;overflow-x:clip;padding-bottom:24px}
 b,strong,h1,h2,h3{font-weight:600}
 a{color:var(--accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -122,17 +122,27 @@ ul.rows{list-style:none;margin:0;padding:0}
 footer{font-size:13px;color:var(--hint);padding:14px 2px 0;line-height:1.45}
 #toast{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:min(92vw,520px);background:var(--toast);color:var(--toast-fg);border-radius:6px;padding:10px 14px;font-size:15px;z-index:9;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 #toast:empty{display:none}
-/* bottom tabs: jump to a section (same pattern as Card Deals) */
-#tabs{position:fixed;left:0;right:0;bottom:0;z-index:8;display:flex;justify-content:center;gap:4px;padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));background:var(--bar);border-top:1px solid #2A2929}
-#tabs[hidden],#tabs.kb{display:none}
-#tabs a{flex:1;min-width:0;max-width:200px;display:grid;place-items:center;min-height:44px;padding:0 4px;border-radius:6px;color:#E6E6E6;text-decoration:none;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#tabs a[aria-current]{background:var(--accent);color:var(--accent-fg)}
-@media(max-width:420px){#tabs a{font-size:13px}}
+/* section menu (29-Dec, KK): menu button at the left end of the header bar, drawer slides in from the left, X closes it (same as Platypus) */
+#pm-btn{display:flex;flex:none;width:44px;height:44px;margin:-4px 0 -4px -6px;border-radius:8px;align-items:center;justify-content:center;background:none;color:var(--bar-fg);border:0;cursor:pointer}
+#pm-btn[hidden]{display:none}
+#pm-btn:active{background:rgba(255,255,255,.15)}
+#pm-btn svg,#pm-drawer .pm-x svg{width:26px;height:26px}
+#pm-veil{display:none;position:fixed;inset:0;z-index:56;background:rgba(0,0,0,.35)}
+#pm-veil.open{display:block}
+#pm-drawer{display:flex;flex-direction:column;position:fixed;left:0;top:0;bottom:0;z-index:57;width:min(300px,82vw);background:var(--panel);color:var(--fg);box-shadow:2px 0 14px rgba(0,0,0,.25);transform:translateX(-105%);transition:transform .2s ease;padding:12px 0 calc(16px + env(safe-area-inset-bottom,0px));visibility:hidden}
+#pm-drawer.open{transform:none;visibility:visible}
+#pm-drawer .pm-head{display:flex;align-items:center;gap:8px;padding:0 18px 12px 10px;font-size:20px;font-weight:600;border-bottom:1px solid var(--line)}
+#pm-drawer .pm-head img{width:30px;height:30px;border-radius:6px}
+#pm-drawer .pm-x{display:flex;flex:none;width:44px;height:44px;align-items:center;justify-content:center;border:0;border-radius:8px;background:none;color:var(--fg);cursor:pointer}
+#pm-drawer .pm-grp{padding:14px 18px 4px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+#pm-drawer button.pm-it{display:flex;align-items:center;width:100%;min-height:52px;padding:0 18px;border:0;background:none;color:inherit;font:inherit;font-size:17px;text-align:left;cursor:pointer}
+#pm-drawer button.pm-it[aria-current="true"]{font-weight:600;background:var(--tile);box-shadow:inset 4px 0 0 var(--accent)}
+@media (prefers-reduced-motion:reduce){#pm-drawer{transition:none}}
 main section.panel,#side{scroll-margin-top:64px}
 #toast{bottom:calc(68px + env(safe-area-inset-bottom,0px))!important}
 </style></head>
 <body>
-<header id="bar"><img class="logo" src="icons/icon-192.png" width="34" height="34" alt="Kookaburra"><span class="bt">Kookaburra</span><span class="hd" id="hd"></span><span class="stamp" id="stamp"></span></header>
+<header id="bar"><button type="button" id="pm-btn" aria-label="Menu" aria-expanded="false" aria-controls="pm-drawer" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><img class="logo" src="icons/icon-192.png" width="34" height="34" alt="Kookaburra"><span class="bt">Kookaburra</span><span class="hd" id="hd"></span><span class="stamp" id="stamp"></span></header>
 <div class="wrap">
 <div id="alerts" role="alert" hidden></div>
 <p class="sum" id="sum"></p>
@@ -153,7 +163,7 @@ main section.panel,#side{scroll-margin-top:64px}
 </main>
 <footer id="foot"></footer>
 </div>
-<nav id="tabs" aria-label="Sections" hidden></nav>
+<div id="pm-veil"></div><nav id="pm-drawer" aria-label="Sections" aria-hidden="true"></nav>
 <div id="toast" role="status" aria-live="polite"></div>
 <script type="application/json" id="data">
 /*DATA-START*/
@@ -305,27 +315,40 @@ function placeAsk(){
  if(askEl.parentNode!==li)li.appendChild(askEl);
 }
 function draw(){reg.clear();safe('priorities',drawPrio);safe('to do',drawLists);safe('projects',drawSide);placeAsk();safe('tabs',drawTabs)}
-const TABS=[['prio','Top'],['todo','To do'],['today','Today'],['coming','Coming up','Coming'],['side','Projects']];
-let tabSig='',tabAt='',tabLock=0;
+const TABS=[['prio','Top priorities'],['todo','To do'],['today','Today'],['coming','Coming up'],['side','Projects']];
+let tabAt='',tabLock=0;
+const pmBtn=$('pm-btn'),pmVeil=$('pm-veil'),pmDr=$('pm-drawer');
 function tabTargets(){return TABS.filter(([id])=>{const el=$(id);return el&&!el.hidden&&(id!=='side'||el.children.length)})}
-function drawTabs(){const nav=$('tabs'),list=tabTargets(),narrow=innerWidth<=420;
- const sig=list.map(x=>x[0]).join()+narrow;
- if(sig!==tabSig){tabSig=sig;tabAt="";nav.innerHTML=list.map(([id,l,s])=>`<a href="#${id}" data-t="${id}">${esc(narrow&&s?s:l)}</a>`).join('')}
- nav.hidden=list.length<2;markTab()}
+function drawTabs(){const n=tabTargets().length;pmBtn.hidden=n<2;if(n<2&&pmDr.classList.contains('open'))pmClose();markTab()}
 function markTab(){if(Date.now()<tabLock)return;const list=tabTargets();if(!list.length)return;
  let cur=list[0][0];const line=innerHeight*0.35;
  for(const [id] of list){if($(id).getBoundingClientRect().top<=line)cur=id}
  if(innerHeight+scrollY>=document.documentElement.scrollHeight-4)cur=list[list.length-1][0];
- if(cur===tabAt)return;tabAt=cur;
- for(const a of $('tabs').children){if(a.dataset.t===cur)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')}}
-$('tabs').addEventListener('click',ev=>{const a=ev.target.closest('a[data-t]');if(!a)return;ev.preventDefault();
- const el=$(a.dataset.t);tabAt='';tabLock=Date.now()+900;
- for(const b of $('tabs').children){if(b===a)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')}
- el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})});
+ tabAt=cur}
+function pmBuild(){pmDr.textContent='';
+ const h=document.createElement('div');h.className='pm-head';
+ const x=document.createElement('button');x.type='button';x.className='pm-x';x.setAttribute('aria-label','Close menu');
+ x.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';x.onclick=pmClose;
+ const lg=document.querySelector('#bar .logo');h.append(x);if(lg){const im=document.createElement('img');im.src=lg.src;im.alt='';h.append(im)}
+ h.append(document.createTextNode('Kookaburra'));pmDr.append(h);
+ const g=document.createElement('div');g.className='pm-grp';g.textContent='Jump to';pmDr.append(g);
+ for(const [id,l] of tabTargets()){const b=document.createElement('button');b.type='button';b.className='pm-it';b.textContent=l;
+  b.setAttribute('aria-current',String(id===tabAt));
+  b.onclick=()=>{pmClose();tabAt=id;tabLock=Date.now()+900;
+   $(id).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})};
+  pmDr.append(b)}}
+function pmOpen(){markTab();pmBuild();pmDr.classList.add('open');pmVeil.classList.add('open');pmDr.setAttribute('aria-hidden','false');pmBtn.setAttribute('aria-expanded','true');
+ const f=pmDr.querySelector('.pm-it[aria-current="true"]')||pmDr.querySelector('.pm-it');if(f)f.focus({preventScroll:true})}
+function pmClose(){pmDr.classList.remove('open');pmVeil.classList.remove('open');pmDr.setAttribute('aria-hidden','true');pmBtn.setAttribute('aria-expanded','false')}
+pmBtn.onclick=()=>pmDr.classList.contains('open')?pmClose():pmOpen();pmVeil.onclick=pmClose;
+addEventListener('keydown',e=>{if(e.key==='Escape'&&pmDr.classList.contains('open'))pmClose()});
 addEventListener('scroll',()=>markTab(),{passive:true});
-addEventListener('resize',()=>{tabSig='';drawTabs()});
-document.addEventListener('focusin',e=>{if(e.target.tagName==='TEXTAREA')$('tabs').classList.add('kb')});
-document.addEventListener('focusout',e=>{if(e.target.tagName==='TEXTAREA')$('tabs').classList.remove('kb')});
+addEventListener('resize',()=>drawTabs());
+/* swipe in from the left edge opens it; swipe left on it closes it */
+let pmSx=null,pmSy=0;
+addEventListener('touchstart',e=>{const t=e.touches[0];pmSx=(t.clientX<24||pmDr.classList.contains('open'))?t.clientX:null;pmSy=t.clientY},{passive:true});
+addEventListener('touchend',e=>{if(pmSx==null)return;const t=e.changedTouches[0],dx=t.clientX-pmSx,dy=Math.abs(t.clientY-pmSy);
+ if(dy<60&&!pmBtn.hidden){if(!pmDr.classList.contains('open')&&dx>60)pmOpen();else if(pmDr.classList.contains('open')&&dx<-60)pmClose()}pmSx=null},{passive:true});
 
 /* ---------- Tell Claude box: one element, moved, never rebuilt ---------- */
 const askEl=document.createElement('div');askEl.className='ask';
