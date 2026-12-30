@@ -67,7 +67,8 @@ public class MainActivity extends Activity {
     });
     // "Check for updates" at the bottom of the page's menu (KK, 30-Dec) also checks the app itself
     web.addJavascriptInterface(new Object() {
-      @JavascriptInterface public void checkForUpdates() { runOnUiThread(() -> Updater.check(MainActivity.this, true)); }
+      @JavascriptInterface public void checkForUpdates() { runOnUiThread(() -> Updater.check(MainActivity.this, true, (st, v) -> toPage(st, v))); }
+      @JavascriptInterface public long version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode(); } catch (Exception e) { return 0; } }
     }, "KookaburraAndroid");
     android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
     frame.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
@@ -88,9 +89,12 @@ public class MainActivity extends Activity {
     if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
       requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1); // for the morning message
     Morning.schedule(this);
-    Updater.check(this, false);
+    Updater.check(this, false, null);
     selfTest();
   }
+
+  /** Tells the page's "Check for updates" line how the app check went: up, found or error. */
+  void toPage(String state, long v) { if (web != null) web.evaluateJavascript("window.kbAppUpdate&&window.kbAppUpdate(" + JSONObject.quote(state) + "," + v + ")", null); }
 
   static boolean onSite(String url) { try { Uri u = Uri.parse(url); return "https".equals(u.getScheme()) && "kkarageorge.github.io".equals(u.getHost()); } catch (Exception e) { return false; } }
 

@@ -141,9 +141,9 @@ footer{font-size:13px;color:var(--hint);padding:14px 2px 0;line-height:1.45}
 #pm-drawer .pm-grp{padding:14px 18px 4px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 #pm-drawer button.pm-it{display:flex;align-items:center;width:100%;min-height:52px;padding:0 18px;border:0;background:none;color:inherit;font:inherit;font-size:17px;text-align:left;cursor:pointer}
 #pm-drawer button.pm-it[aria-current="true"]{font-weight:600;background:var(--tile);box-shadow:inset 4px 0 0 var(--accent)}
-#pm-drawer .pm-upd{margin-top:auto;border-top:1px solid var(--line);padding:4px 0 max(8px,env(safe-area-inset-bottom,0px))}
-#pm-drawer .pm-upd .pm-it{gap:12px}#pm-drawer .pm-upd svg{width:22px;height:22px;flex:none}
-#pm-drawer .pm-out{margin:0 18px 6px;font-size:14px;color:var(--muted)}#pm-drawer .pm-out:empty{display:none}
+#pm-drawer .pm-upd{margin-top:auto;border-top:1px solid var(--line);padding:0 0 max(10px,env(safe-area-inset-bottom,0px))}
+#pm-drawer .pm-upd .pm-it{gap:10px}#pm-drawer .pm-upd svg{width:22px;height:22px;flex:none}
+#pm-drawer .pm-out{margin:-8px 18px 6px 50px;font-size:13px;color:#616161}#pm-drawer .pm-out:empty{display:none}
 @media (prefers-reduced-motion:reduce){#pm-drawer{transition:none}}
 main section.panel,#side{scroll-margin-top:64px}
 /* phone: each section is a card; swipe left/right between cards, scroll each card up and down (30-Dec, KK) */
@@ -378,18 +378,23 @@ function pmBuild(){pmDr.textContent='';
   pmDr.append(b)}
  if(HOSTED||window.KookaburraAndroid){const u=document.createElement('div');u.className='pm-upd';
   const b=document.createElement('button');b.type='button';b.className='pm-it';b.id='pm-upd';
-  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/></svg><span>Check for updates</span>';
-  const o=document.createElement('p');o.className='pm-out';o.id='pm-out';o.setAttribute('role','status');
+  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg><span>Check for updates</span>';
+  const o=document.createElement('p');o.className='pm-out';o.id='pm-out';o.setAttribute('role','status');o.textContent=verLine();
   b.onclick=checkUpdates;u.append(b,o);pmDr.append(u)}}
 const MINE='kookaburra-v9';
+const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
+const verLine=()=>{const v=appVer();return v?'App version '+v:HOSTED&&/\d+$/.test(MINE)?'Version '+MINE.match(/\d+$/)[0]:''};
+let updT=0;
+function updDone(txt){clearTimeout(updT);const o=$('pm-out'),b=$('pm-upd');if(o)o.textContent=txt;if(b)b.disabled=false}
+window.kbAppUpdate=(st,v)=>{if(st==='up')updDone('You\'re up to date · App version '+v);else if(st==='found'){updDone('Update found');pmClose()}else updDone('Couldn\'t check. Try again.')};
 async function checkUpdates(){const o=$('pm-out'),b=$('pm-upd');if(!o||b.disabled)return;b.disabled=true;o.textContent='Checking…';
- const app=window.KookaburraAndroid;if(app&&app.checkForUpdates)try{app.checkForUpdates()}catch(e){}
- if(!HOSTED){o.textContent=app?'Checking the app. A message will pop up if there\'s a newer version.':'';b.disabled=false;return}
- try{const r=await fetch('sw.js?t='+Date.now(),{cache:'no-store'}),m=(await r.text()).match(/CACHE="([^"]+)"/),live=m?m[1]:'';
-  if(live&&live!==MINE){o.textContent='Updating…';try{const g=await navigator.serviceWorker?.getRegistration();await g?.update()}catch(e){}setTimeout(()=>location.reload(),600);return}
-  o.textContent='Kookaburra is up to date.'+(app?' The app checks itself too.':'')}
- catch(e){o.textContent='Couldn\'t check right now. Try again when you\'re online.'}
- b.disabled=false}
+ updT=setTimeout(()=>updDone('Couldn\'t check. Try again.'),20000);
+ if(HOSTED){try{const r=await fetch('sw.js?t='+Date.now(),{cache:'no-store'}),m=(await r.text()).match(/CACHE="([^"]+)"/),live=m?m[1]:'';
+   if(live&&live!==MINE){clearTimeout(updT);o.textContent='Updating…';try{const g=await navigator.serviceWorker?.getRegistration();await g?.update()}catch(e){}setTimeout(()=>location.reload(),600);return}}
+  catch(e){return updDone('Couldn\'t check. Try again.')}}
+ const app=window.KookaburraAndroid;
+ if(app&&app.checkForUpdates){try{app.checkForUpdates()}catch(e){updDone('Couldn\'t check. Try again.')}return}
+ updDone('You\'re up to date'+(verLine()?' · '+verLine():''))}
 function pmOpen(){markTab();pmBuild();pmDr.classList.add('open');pmVeil.classList.add('open');pmDr.setAttribute('aria-hidden','false');pmBtn.setAttribute('aria-expanded','true');
  const f=pmDr.querySelector('.pm-it[aria-current="true"]')||pmDr.querySelector('.pm-it');if(f)f.focus({preventScroll:true})}
 function pmClose(){pmDr.classList.remove('open');pmVeil.classList.remove('open');pmDr.setAttribute('aria-hidden','true');pmBtn.setAttribute('aria-expanded','false')}
