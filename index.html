@@ -141,6 +141,8 @@ footer{font-size:13px;color:var(--hint);padding:14px 2px 0;line-height:1.45}
 #pm-drawer .pm-grp{padding:14px 18px 4px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 #pm-drawer button.pm-it{display:flex;align-items:center;width:100%;min-height:52px;padding:0 18px;border:0;background:none;color:inherit;font:inherit;font-size:17px;text-align:left;cursor:pointer}
 #pm-drawer button.pm-it[aria-current="true"]{font-weight:600;background:var(--tile);box-shadow:inset 4px 0 0 var(--accent)}
+#pl-acct{display:none!important}
+#pm-drawer{overflow-y:auto}
 #pm-drawer .pm-upd{margin-top:auto;border-top:1px solid var(--line);padding:0 0 max(10px,env(safe-area-inset-bottom,0px))}
 #pm-drawer .pm-upd .pm-it{gap:10px}#pm-drawer .pm-upd svg{width:22px;height:22px;flex:none}
 #pm-drawer .pm-out{margin:-8px 18px 6px 50px;font-size:13px;color:#616161}#pm-drawer .pm-out:empty{display:none}
@@ -380,8 +382,11 @@ function pmBuild(){pmDr.textContent='';
   const b=document.createElement('button');b.type='button';b.className='pm-it';b.id='pm-upd';
   b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg><span>Check for updates</span>';
   const o=document.createElement('p');o.className='pm-out';o.id='pm-out';o.setAttribute('role','status');o.textContent=verLine();
-  b.onclick=checkUpdates;u.append(b,o);pmDr.append(u)}}
-const MINE='kookaburra-v9';
+  b.onclick=checkUpdates;u.append(b,o);
+  if(document.getElementById('pl-acct')){const so=document.createElement('button');so.type='button';so.className='pm-it pm-so';so.textContent='Sign out';
+   so.onclick=()=>{const x=document.getElementById('pl-acct');if(x)x.click()};u.append(so)}
+  pmDr.append(u)}}
+const MINE='kookaburra-v10';
 const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
 const verLine=()=>{const v=appVer();return v?'App version '+v:HOSTED&&/\d+$/.test(MINE)?'Version '+MINE.match(/\d+$/)[0]:''};
 let updT=0;
