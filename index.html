@@ -86,6 +86,8 @@ ul.rows{list-style:none;margin:0;padding:0}
 .r.open{background:var(--band)}
 /* ask box */
 .ask{margin:0 12px 12px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px}
+.skp{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 10px;padding:0 0 10px;border-bottom:1px solid var(--line)}.skp[hidden]{display:none}.skp span{font-size:14px;color:var(--muted);flex-basis:100%}
+#toast .undo{margin-left:8px;border:0;background:none;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:4px 6px}
 .ask label{display:block;margin:0 0 6px;font-size:14px;color:var(--muted)}
 .ask textarea{width:100%;min-height:84px;font:16px/1.4 var(--font);padding:8px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--fg);resize:vertical}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
@@ -153,10 +155,9 @@ body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidd
 main.cols{flex:1;min-height:0;display:flex;align-items:stretch;gap:12px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;padding:0 12px 4px;scroll-padding:0 12px;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
 main.cols::-webkit-scrollbar{display:none}
 .c1,.c2{display:contents}
-main section.panel,#side{flex:0 0 100%;box-sizing:border-box;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;overscroll-behavior-y:contain;scroll-margin-top:0}
-#side{display:flex;flex-direction:column;gap:12px}
-#side>*{flex:none}
-#side:empty{display:none}
+main.cols{position:relative}
+main section.panel,#side{position:relative;flex:0 0 100%;box-sizing:border-box;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;overscroll-behavior-y:contain;scroll-margin-top:0}
+#side{display:contents}
 #foot{display:none}
 #dots{display:flex;flex:none;justify-content:center;gap:2px;padding:2px 0 calc(6px + env(safe-area-inset-bottom,0px))}
 #dots button{width:24px;height:20px;border:0;background:none;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer}
@@ -204,6 +205,7 @@ const str=v=>v==null?'':String(v);
 const alerts={};
 const setAlert=(k,t)=>{if(t)alerts[k]=t;else delete alerts[k];const v=Object.values(alerts),el=$('alerts');el.innerHTML=v.map(x=>`<p>${esc(x)}</p>`).join('');el.hidden=!v.length};
 let toastT=0;
+const toastUndo=(t,fn)=>{clearTimeout(toastT);const el=$('toast');el.textContent=t+' ';const b=document.createElement('button');b.type='button';b.className='undo';b.textContent='Undo';b.onclick=()=>{el.textContent='';fn()};el.append(b);toastT=setTimeout(()=>{el.textContent=''},8000)};
 const toast=(t,sticky)=>{clearTimeout(toastT);$('toast').textContent=t||'';if(t&&!sticky)toastT=setTimeout(()=>{$('toast').textContent=''},4000)};
 $('toast').addEventListener('click',()=>toast(''));
 const localDay=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -265,7 +267,7 @@ safe('coming up',()=>{
 }
 
 /* ---------- live state ---------- */
-let prio=null,stats=[],done={},sent={},db=null,room=null,can='',openKey='';const t0=Date.now();
+let prio=null,stats=[],done={},skip={},sent={},db=null,room=null,can='',openKey='';const t0=Date.now();
 const reg=new Map();   /* row key -> {id,t,d,section} for Tell Claude */
 const CK='kookaburra-cache-v1';
 const saveCache=()=>{try{localStorage.setItem(CK,JSON.stringify({date:D.date,prio,stats}))}catch(e){}};
@@ -302,19 +304,22 @@ const rowHTML=(key,x,opt)=>{const isDone=!!opt.done;
  const meta=[x.tag?`<span class="tag ${esc(x.tag)}">${esc(x.tag)}</span>`:'',isDone&&done[opt.tick]?`<span class="when">${esc(when(done[opt.tick].at))}</span>`:'',sent[x.id]?`<span class="sent">${esc(sent[x.id])}</span>`:'',opt.link||''].join('');
  return `${cb}<div class="tx" data-open="${esc(key)}"><b>${opt.rank?`<span class="rk">${esc(opt.rank)}</span>`:''}${esc(x.t)}</b>${x.d?`<small>${esc(x.d)}</small>`:''}<div class="meta">${meta}</div></div>${tellBtn(key,x.t)}`};
 
+const today=()=>new Date().toLocaleDateString('en-CA');
+const skipped=id=>{const v=skip[id];return !!v&&(v.dismissed||(v.snooze&&v.snooze>today()))};
+const skippable=new Set();
 function prioHide(){const h=new Set();if(prio)for(const x of prio.items){h.add(x.itemId);arr(x.sameAs).forEach(i=>h.add(String(i)))}return h}
 function drawPrio(){
- const box=$('prio');if(!prio||!prio.items.length){box.hidden=true;patch($('prio-list'),[]);return}
- const its=[...prio.items].sort((p,q)=>(Number(p.rank)||99)-(Number(q.rank)||99)).slice(0,5);
- const rows=[...its.filter(x=>!done[x.itemId]),...its.filter(x=>done[x.itemId])].map(x=>{const key='p:'+x.itemId,isDone=!!done[x.itemId];
+ const box=$('prio');if(!prio||!prio.items.some(x=>!skipped(x.itemId))){box.hidden=true;patch($('prio-list'),[]);return}
+ const its=[...prio.items].filter(x=>!skipped(x.itemId)).sort((p,q)=>(Number(p.rank)||99)-(Number(q.rank)||99)).slice(0,5);
+ const rows=[...its.filter(x=>!done[x.itemId]),...its.filter(x=>done[x.itemId])].map(x=>{const key='p:'+x.itemId,isDone=!!done[x.itemId];if(!isDone)skippable.add(key);
   const e={id:x.itemId,t:x.t,d:[x.project,x.why].filter(Boolean).join(' · '),section:'Top priorities'+(x.project?' ('+x.project+')':'')};reg.set(key,e);
   return{key,cls:'pr'+(isDone?' done':''),html:rowHTML(key,e,{tick:x.itemId,src:'prio',done:isDone,rank:x.rank,link:/^https:\/\//.test(x.link||'')?`<a class="lnk" href="${esc(x.link)}" target="_blank" rel="noopener">Open in Platypus</a>`:''})}});
  $('prio-as').textContent=asOf(prio);patch($('prio-list'),rows);box.hidden=false}
 function drawLists(){
  const hid=prioHide();let total=0,any=false;
- for(const[k,name] of SECS){const items=D[k].filter(x=>!hid.has(x.id));
+ for(const[k,name] of SECS){const items=D[k].filter(x=>!hid.has(x.id)&&!(x.do&&!done[x.id]&&skipped(x.id)));
   const todo=items.filter(x=>x.do&&!done[x.id]),info=items.filter(x=>!x.do),fin=items.filter(x=>x.do&&done[x.id]);total+=todo.length;
-  const rows=[...todo,...info,...fin].map(x=>{const key='i:'+x.id,isDone=!!(x.do&&done[x.id]);reg.set(key,{id:x.id,t:x.t,d:x.d,section:name});
+  const rows=[...todo,...info,...fin].map(x=>{const key='i:'+x.id,isDone=!!(x.do&&done[x.id]);if(x.do&&!isDone)skippable.add(key);reg.set(key,{id:x.id,t:x.t,d:x.d,section:name});
    return{key,nocb:!x.do,cls:(x.do?'':'info')+(isDone?' done':''),html:rowHTML(key,x,{tick:x.do?x.id:'',src:'list',done:isDone})}});
   patch($(k),rows);$('g-'+k).hidden=!rows.length;$('n-'+k).textContent=todo.length?todo.length+' to do':'';if(rows.length)any=true}
  $('n-todo').textContent=total?total+' to do':'';$('todo').hidden=!any}
@@ -322,7 +327,7 @@ function drawSide(){
  const box=$('side'),want=new Set(stats.map(s=>s.id));
  for(const s of [...box.children])if(!want.has(s.dataset.key))s.remove();
  stats.forEach(({id,v},i)=>{let sec=null;for(const c of box.children)if(c.dataset.key===id){sec=c;break}
-  if(!sec){sec=document.createElement('section');sec.className='panel';sec.dataset.key=id;sec.innerHTML='<div class="sh"></div><ul class="rows"></ul><p class="ovn" hidden></p>'}
+  if(!sec){sec=document.createElement('section');sec.className='panel';sec.dataset.key=id;sec.id='p-'+id;sec.innerHTML='<div class="sh"></div><ul class="rows"></ul><p class="ovn" hidden></p>'}
   const lines=arr(v.lines).filter(l=>l&&l.label!=null).slice(0,6),n=lines.length;
   const cols=n===4?4:n>=3?3:Math.max(n,1);
   const head=`<div class="ph"><h2>${esc(v.title||id)}</h2><span class="as">${esc(asOf(v))}</span></div>${v.headline?`<p class="hl1">${esc(v.headline)}</p>`:''}${n?`<div class="st${n===4?' n4':''}" style="--n:${cols}">${lines.map(l=>{const ch=change(l)||'<em></em>';return `<div><span>${esc(l.label)}</span><b>${esc(fmtVal(l.value))}</b>${ch.includes('<i>')?ch:ch+'<i></i>'}</div>`}).join('')}</div>`:''}`;
@@ -337,17 +342,17 @@ function placeAsk(){
  if(!openKey||!reg.has(openKey)){if(askEl.parentNode)askEl.remove();if(openKey){openKey='';}return}
  let li=null;for(const c of document.querySelectorAll('li[data-key]'))if(c.dataset.key===openKey){li=c;break}
  if(!li){askEl.remove();openKey='';return}
- if(askEl.parentNode!==li)li.appendChild(askEl);
+ if(askEl.parentNode!==li)li.appendChild(askEl);askSkp.hidden=!skippable.has(openKey);
 }
-function draw(){reg.clear();safe('priorities',drawPrio);safe('to do',drawLists);safe('projects',drawSide);placeAsk();safe('tabs',drawTabs)}
+function draw(){reg.clear();skippable.clear();safe('priorities',drawPrio);safe('to do',drawLists);safe('projects',drawSide);placeAsk();safe('tabs',drawTabs)}
 const TABS=[['prio','Top priorities'],['todo','To do'],['today','Today'],['coming','Coming up'],['side','Projects']];
 let tabAt='',tabLock=0;
 const pmBtn=$('pm-btn'),pmVeil=$('pm-veil'),pmDr=$('pm-drawer');
-function tabTargets(){return TABS.filter(([id])=>{const el=$(id);return el&&!el.hidden&&(id!=='side'||el.children.length)})}
+function tabTargets(){const out=[];for(const [id,l] of TABS){const el=$(id);if(!el||el.hidden)continue;if(id==='side'){for(const s of el.children){const t=s.querySelector('h2');out.push([s.id,t?t.textContent.replace(/\s*\(.*?\)\s*$/,''):l])}}else out.push([id,l])}return out}
 const SWIPE=matchMedia('(max-width:600px)'),dotsEl=$('dots'),carEl=document.querySelector('main.cols');
 function drawDots(){if(!dotsEl)return;const list=SWIPE.matches?tabTargets():[];const key=list.map(x=>x[0]).join()+'|'+tabAt;if(dotsEl.dataset.k===key)return;dotsEl.dataset.k=key;dotsEl.textContent='';
  if(list.length<2)return;for(const [id,l] of list){const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',l);b.setAttribute('aria-current',String(id===tabAt));b.onclick=()=>goTo(id);dotsEl.append(b)}}
-function goTo(id){tabAt=id;tabLock=Date.now()+900;const sm=matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
+function goTo(id){tabAt=id;carTouched=true;tabLock=Date.now()+900;const sm=matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
  if(SWIPE.matches){carEl.scrollTo({left:$(id).offsetLeft-carEl.offsetLeft-12,behavior:sm})}else $(id).scrollIntoView({behavior:sm,block:'start'});drawDots()}
 let carTouched=false;carEl.addEventListener('touchstart',()=>{carTouched=true},{passive:true});carEl.addEventListener('wheel',()=>{carTouched=true},{passive:true});
 function drawTabs(){if(SWIPE.matches&&!carTouched&&Date.now()>=tabLock)carEl.scrollLeft=0;const n=tabTargets().length;pmBtn.hidden=n<2;if(n<2&&pmDr.classList.contains('open'))pmClose();markTab()}
@@ -384,9 +389,9 @@ addEventListener('touchend',e=>{if(pmSx==null)return;const t=e.changedTouches[0]
 
 /* ---------- Tell Claude box: one element, moved, never rebuilt ---------- */
 const askEl=document.createElement('div');askEl.className='ask';
-askEl.innerHTML='<label for="ask-txt">Tell Claude what to do about this. It goes to your main Claude chat with the item.</label><textarea id="ask-txt" placeholder="For example: draft a reply for me"></textarea><div class="row"><button type="button" class="btn primary" id="ask-send">Send to Claude</button><button type="button" class="btn" id="ask-copy" hidden>Copy</button><button type="button" class="btn" id="ask-close">Close</button><span class="out" id="ask-out" role="status"></span></div>';
+askEl.innerHTML='<div class="skp" id="ask-skp"><span>Not now?</span><button type="button" class="btn" data-skip="dismiss">Dismiss</button><button type="button" class="btn" data-skip="1">Snooze to tomorrow</button><button type="button" class="btn" data-skip="7">Snooze a week</button></div><label for="ask-txt">Tell Claude what to do about this. It goes to your main Claude chat with the item.</label><textarea id="ask-txt" placeholder="For example: draft a reply for me"></textarea><div class="row"><button type="button" class="btn primary" id="ask-send">Send to Claude</button><button type="button" class="btn" id="ask-copy" hidden>Copy</button><button type="button" class="btn" id="ask-close">Close</button><span class="out" id="ask-out" role="status"></span></div>';
 const ta=askEl.querySelector('#ask-txt'),aout=askEl.querySelector('#ask-out'),acopy=askEl.querySelector('#ask-copy'),asend=askEl.querySelector('#ask-send');
-const say=t=>{aout.textContent=t};
+const say=t=>{aout.textContent=t};const askSkp=askEl.querySelector('#ask-skp');
 const toggle=key=>{openKey=openKey===key?'':key;ta.value='';say('');acopy.hidden=true;asend.disabled=false;draw();if(openKey){ta.focus()}};
 const textFor=(e,ins)=>`Daily briefing ${D.date}, ${e.section}: "${e.t}" (item ${e.id}). ${ins}`;
 const copyNow=(e,ins,lead)=>{const t=textFor(e,ins);const shown=()=>{acopy.hidden=false;ta.value=t;ta.focus();ta.select();say(lead+' Copy the text in the box and paste it in your Claude chat.')};try{navigator.clipboard.writeText(t).then(()=>say(lead+' Your note is copied, so paste it in your Claude chat.'),shown)}catch(err){shown()}};
@@ -402,7 +407,17 @@ async function send(){
  let p;try{p=room.sendToClaudeSession(data,{deliver,attachPresence:false,onStatus:st=>{if(st&&st.state==='sent')say('Sent. Carry on in the chat.');else if(st&&st.state==='failed')copyNow(e,ins,'That didn\'t reach Claude.')}})}catch(err){return copyNow(e,ins,'That didn\'t send.')}
  Promise.resolve(p).then(r=>say(r&&r.to==='pane'?'Check the channel.':deliver==='stage'?'It\'s waiting in your chat. Send it there.':'Sending to your Claude chat.')).catch(()=>copyNow(e,ins,'That didn\'t send.'));
 }
+async function skipIt(how){
+ const key=openKey,e=reg.get(key);if(!e)return;const id=e.id;
+ if(!db){toast('This can\'t be saved right now. Open the page signed in.',true);return}
+ const now=new Date(),v={done:false,at:now.toISOString(),date:D.date,t:e.t,section:e.section,source:key.startsWith('p:')?'priorities':'list',handled:now.toISOString()};
+ let msg;if(how==='dismiss'){v.dismissed=true;msg='Dismissed. Claude will learn it isn\'t needed.'}
+ else{const d=new Date(now);d.setDate(d.getDate()+Number(how));v.snooze=d.toLocaleDateString('en-CA');msg='Snoozed until '+d.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})+'.'}
+ const prev=skip[id];
+ try{await db.doc(C('done')+'/'+id).set(v);skip[id]=v;openKey='';draw();toastUndo(msg,async()=>{try{if(prev)await db.doc(C('done')+'/'+id).set(prev);else await db.doc(C('done')+'/'+id).delete();if(prev)skip[id]=prev;else delete skip[id];draw();toast('Put back.')}catch(err){toast('Undo didn\'t save. Try again.',true)}})}
+ catch(err){toast('That didn\'t save. Try again in a moment.',true)}}
 askEl.addEventListener('click',ev=>{ev.stopPropagation();
+ const sb=ev.target.closest('[data-skip]');if(sb){skipIt(sb.dataset.skip);return}
  if(ev.target.id==='ask-close')toggle(openKey);
  else if(ev.target.id==='ask-send')send();
  else if(ev.target.id==='ask-copy'){const e=reg.get(openKey);if(!e)return;const t=textFor(e,(ta.value||'').trim()||'(what you want)');const shown=()=>{ta.value=t;ta.focus();ta.select();say('Copy failed here. The message is selected in the box, so copy it yourself.')};try{navigator.clipboard.writeText(t).then(()=>say('Copied. Paste it in your Claude chat.'),shown)}catch(err){shown()}}});
@@ -447,7 +462,7 @@ withClaude(c=>{
   if(!x){clearTimeout(lt);reveal();setAlert('db','Ticks can\'t be saved here. Open the page signed in to Claude.');return}
   db=x;
   if(HOSTED)db.collection(C('briefing')).onSnapshot(s=>{const d=s.docs.find(x=>x.id==='today');applyData(d?d.data():{});setAlert('json',d?'':'Today\'s briefing hasn\'t reached the app yet.');draw();arrived('briefing')},()=>{arrived('briefing');setAlert('json','Today\'s briefing couldn\'t load.')});
-  db.collection(C('done')).onSnapshot(s=>{clearTimeout(lt);setAlert('db','');const n={};s.docs.forEach(d=>{const v=d.data();if(v&&v.done)n[d.id]=v});done=n;draw();arrived('done')},()=>{clearTimeout(lt);arrived('done');setAlert('db','Your saved ticks couldn\'t load.')});
+  db.collection(C('done')).onSnapshot(s=>{clearTimeout(lt);setAlert('db','');const n={},k={};s.docs.forEach(d=>{const v=d.data();if(v&&v.done)n[d.id]=v;else if(v&&(v.dismissed||v.snooze))k[d.id]=v});done=n;skip=k;draw();arrived('done')},()=>{clearTimeout(lt);arrived('done');setAlert('db','Your saved ticks couldn\'t load.')});
   db.collection(C('inbox')).onSnapshot(s=>{const n={};s.docs.map(d=>d.data()).filter(v=>v&&v.date===D.date).sort((p,q)=>p.at<q.at?-1:1).forEach(v=>{n[v.item_id]=v.status==='done'?'Claude: '+(v.reply||'done'):v.status==='seen'?'Claude has it':'Sent to Claude'});sent=n;setAlert('inbox','');draw()},()=>setAlert('inbox','Claude\'s replies to your notes couldn\'t load.'));
   db.collection(C('priorities')).onSnapshot(s=>{const d=s.docs.find(x=>x.id==='today'),v=d&&d.data();const its=v&&fresh(v)?arr(v.items).filter(x=>x&&x.itemId&&x.t).map(x=>({...x,itemId:String(x.itemId),t:String(x.t)})):[];prio=its.length?{asof:str(v.asof),date:str(v.date),items:its}:null;setAlert('prio','');saveCache();draw();arrived('priorities')},()=>{arrived('priorities');setAlert('prio','Top priorities couldn\'t load.')});
   db.collection(C('stats')).onSnapshot(s=>{const order={petrelis:1,lor:2,numbat:3,adrev:4,tcg:5};stats=s.docs.map(d=>({id:d.id,v:d.data()})).filter(({v})=>fresh(v)&&(arr(v.lines).length||arr(v.items).length)).sort((p,q)=>(order[p.id]||9)-(order[q.id]||9));setAlert('stats','');saveCache();draw();arrived('stats')},()=>{arrived('stats');setAlert('stats','Project updates couldn\'t load.')});
