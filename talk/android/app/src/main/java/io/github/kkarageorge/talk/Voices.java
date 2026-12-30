@@ -22,8 +22,9 @@ final class Voices {
     try {
       String want = chosen(c); Voice best = null;
       for (Voice v : tts.getVoices()) {
-        if (!usable(v)) continue;
+        if (!installed(v)) continue;
         if (v.getName().equals(want)) { tts.setVoice(v); return; }
+        if (v.isNetworkConnectionRequired()) continue;
         if ("AU".equals(country(v)) && (best == null || v.getQuality() > best.getQuality())) best = v;
       }
       if (best != null && (tts.getVoice() == null || best.getQuality() > tts.getVoice().getQuality())) tts.setVoice(best);
@@ -33,18 +34,20 @@ final class Voices {
   /** The English voices one speech app has on this phone, Australian first. */
   static List<Choice> list(TextToSpeech tts, String engine, String engineName) {
     List<Voice> all = new ArrayList<>();
-    try { for (Voice v : tts.getVoices()) if (usable(v)) all.add(v); } catch (Exception ignored) { }
-    all.sort((a, b) -> { int r = rank(a) - rank(b); return r != 0 ? r : a.getName().compareTo(b.getName()); });
+    int seen = 0;
+    try { for (Voice v : tts.getVoices()) { seen++; if (installed(v)) all.add(v); } } catch (Exception e) { android.util.Log.w(TalkService.TAG, "no voices from " + engine + ": " + e); }
+    android.util.Log.i(TalkService.TAG, "engine " + engine + ": " + seen + " in all, " + all.size() + " English and installed");
+    all.sort((a, b) -> { int r = rank(a) - rank(b); if (r == 0) r = Boolean.compare(a.isNetworkConnectionRequired(), b.isNetworkConnectionRequired()); return r != 0 ? r : a.getName().compareTo(b.getName()); });
     List<Choice> out = new ArrayList<>(); String last = ""; int n = 0;
     for (Voice v : all) {
       String who = accent(v); n = who.equals(last) ? n + 1 : 1; last = who;
-      Choice c = new Choice(); c.engine = engine; c.voice = v.getName(); c.label = who + " " + n + " (" + engineName + ")"; out.add(c);
+      Choice c = new Choice(); c.engine = engine; c.voice = v.getName(); c.label = who + " " + n + " (" + engineName + (v.isNetworkConnectionRequired() ? ", online)" : ")"); out.add(c);
     }
     return out;
   }
 
-  private static boolean usable(Voice v) {
-    return isEnglish(v) && !v.isNetworkConnectionRequired() && (v.getFeatures() == null || !v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED));
+  private static boolean installed(Voice v) {
+    return isEnglish(v) && (v.getFeatures() == null || !v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED));
   }
   // Samsung's voices use three-letter codes (eng, AUS); Google's use two (en, AU)
   private static boolean isEnglish(Voice v) { String l = v.getLocale().getLanguage(); return l.equals("en") || l.equals("eng"); }

@@ -120,6 +120,7 @@ public class MainActivity extends Activity {
     hush();
     sampler = new TextToSpeech(this, st -> runOnUiThread(() -> {
       if (sampler == null || isDestroyed()) return;
+      android.util.Log.i(TalkService.TAG, "engines " + sampler.getEngines());
       gather(new ArrayList<>(sampler.getEngines()), new ArrayList<>());
     }));
   }
@@ -134,6 +135,7 @@ public class MainActivity extends Activity {
     boolean[] moved = {false};
     Runnable next = () -> { if (!moved[0]) { moved[0] = true; gather(left, found); } };
     t[0] = sampler = new TextToSpeech(this, st -> runOnUiThread(() -> {
+      android.util.Log.i(TalkService.TAG, "engine " + e.name + " answered " + st + (moved[0] ? ", too late" : ""));
       if (moved[0]) return;
       if (st == TextToSpeech.SUCCESS) found.addAll(Voices.list(t[0], e.name, e.name.startsWith("com.samsung") ? "Samsung" : e.name.startsWith("com.google") ? "Google" : e.label));
       next.run();
