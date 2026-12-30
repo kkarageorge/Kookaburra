@@ -37,6 +37,8 @@ final class Voices {
     int seen = 0;
     try { for (Voice v : tts.getVoices()) { seen++; if (installed(v)) all.add(v); } } catch (Exception e) { android.util.Log.w(TalkService.TAG, "no voices from " + engine + ": " + e); }
     android.util.Log.i(TalkService.TAG, "engine " + engine + ": " + seen + " in all, " + all.size() + " English and installed");
+    // a new phone can speak before it lists any voice as downloaded; always offer the one it is using
+    try { tts.setLanguage(new Locale("en", "AU")); Voice now = tts.getVoice(); if (all.isEmpty() && now != null && isEnglish(now)) all.add(now); } catch (Exception ignored) { }
     all.sort((a, b) -> { int r = rank(a) - rank(b); if (r == 0) r = Boolean.compare(a.isNetworkConnectionRequired(), b.isNetworkConnectionRequired()); return r != 0 ? r : a.getName().compareTo(b.getName()); });
     List<Choice> out = new ArrayList<>(); String last = ""; int n = 0;
     for (Voice v : all) {

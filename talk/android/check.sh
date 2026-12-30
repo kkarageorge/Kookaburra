@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Emulator check for Talk to Claude. Scripted words and a canned answer; the call, microphone and voice are real.
-# 0: the phone screen and the voice list. 1: started from the phone's icon. 2: started by a media button with the app in the background, as Android Auto does.
+# 0: the phone screen. 1: started from the phone's icon. 2: started by a media button with the app in the background, as Android Auto does. 3: the voice list.
 set -u
 P=io.github.kkarageorge.talk
 ok=1
@@ -21,10 +21,6 @@ one() { # name, seconds
 }
 apk=$(ls talk/android/app/build/outputs/apk/debug/*.apk); adb install -r -g "$apk" || exit 1
 adb logcat -c; adb shell am start -W -n $P/.MainActivity --ez look true; sleep 3; adb exec-out screencap -p > talk-home.png
-adb shell am start -W -S -n $P/.MainActivity --ez look true --ez voiceTest true
-for i in $(seq 1 60); do sleep 1; adb logcat -d -s TalkApp:V AndroidRuntime:E > talk-voices.txt; grep -qE "voices |FATAL" talk-voices.txt && break; done
-sleep 2; adb exec-out screencap -p > talk-voices.png; cat talk-voices.txt
-grep -qE "voices [1-9]" talk-voices.txt || { echo "the voice list didn't open"; ok=0; }
 adb shell am force-stop $P; adb logcat -c
 adb shell am start -W -n $P/.MainActivity --ez talkTest true
 one phone 60
@@ -34,6 +30,11 @@ sleep 3; adb shell input keyevent KEYCODE_HOME; sleep 20
 adb shell dumpsys media_session | grep -iE "kkarageorge.talk|button session" | head
 adb shell cmd media_session dispatch play
 one car 60
+adb logcat -c # last, when the phone has had time to download a voice, as a phone in use has
+adb shell am start -W -S -n $P/.MainActivity --ez look true --ez voiceTest true
+for i in $(seq 1 60); do sleep 1; adb logcat -d -s TalkApp:V AndroidRuntime:E > talk-voices.txt; grep -qE "voices |FATAL" talk-voices.txt && break; done
+sleep 2; adb exec-out screencap -p > talk-voices.png; cat talk-voices.txt
+grep -qE "voices [1-9]" talk-voices.txt || { echo "the voice list didn't open"; ok=0; }
 code=$(curl -s -o /dev/null -w '%{http_code}' -X POST https://kigbyxxmhxxfdqqacrfc.supabase.co/functions/v1/claude-talk)
 echo "Claude's side answers a stranger with $code"; [ "$code" = 401 ] || ok=0
 [ $ok = 1 ] && echo "Talk check passed" || exit 1
