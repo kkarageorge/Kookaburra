@@ -22,6 +22,19 @@ one() { # name, seconds
 apk=$(ls talk/android/app/build/outputs/apk/debug/*.apk); adb install -r -g "$apk" || exit 1
 adb shell wm size 1248x1972; adb shell wm density 520 # the Fold 8 cover screen
 adb logcat -c; adb shell am start -W -n $P/.MainActivity --ez look true; sleep 3; adb exec-out screencap -p > talk-home.png
+# the menu: Check for updates finds a newer version, says so when there isn't one, and Back closes the menu
+menu() { # name, what it should say, extra
+  adb logcat -c; adb shell am start -W -S -n $P/.MainActivity --ez look true --ez menuTest true $3
+  sleep 2; adb exec-out screencap -p > "talk-menu.png"
+  for i in $(seq 1 25); do sleep 1; adb logcat -d -s TalkApp:V AndroidRuntime:E > "talk-$1.txt"; grep -qE "update check:|FATAL" "talk-$1.txt" && break; done
+  sleep 1; adb exec-out screencap -p > "talk-$1.png"; cat "talk-$1.txt"
+  grep -q "update check: $2" "talk-$1.txt" || { echo "$1: the update check didn't say '$2'"; ok=0; }
+}
+menu newer "Update found" ""
+menu latest "You're up to date" "--ez newest true"
+adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell uiautomator dump /sdcard/w.xml >/dev/null; w=$(adb shell cat /sdcard/w.xml)
+echo "$w" | grep -q "Close menu" && { echo "Back didn't close the menu"; ok=0; }
+echo "$w" | grep -q 'content-desc="Menu"' || { echo "Back left the app"; ok=0; }
 adb shell am force-stop $P; adb logcat -c
 adb shell am start -W -n $P/.MainActivity --ez talkTest true
 one phone 60
@@ -39,5 +52,5 @@ grep -qE "voices [1-9]" talk-voices.txt || { echo "the voice list didn't open"; 
 code=$(curl -s -o /dev/null -w '%{http_code}' -X POST https://kigbyxxmhxxfdqqacrfc.supabase.co/functions/v1/claude-talk)
 echo "Claude's side answers a stranger with $code"; [ "$code" = 401 ] || ok=0
 # the pictures go in the log too, because some places that read these checks can't download files
-for f in talk-home talk-phone talk-voices; do echo "PNG $f $(base64 -w0 $f.png)"; done
+for f in talk-home talk-menu talk-newer talk-latest talk-phone talk-voices; do echo "PNG $f $(base64 -w0 $f.png)"; done
 [ $ok = 1 ] && echo "Talk check passed" || exit 1

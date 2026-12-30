@@ -24,6 +24,13 @@ final class TalkTest {
     return (a.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0 && i != null && i.getBooleanExtra("voiceTest", false);
   }
 
+  /** --ez menuTest true opens the menu, then taps Check for updates. --ez newest true pretends this is the latest version. */
+  static boolean menu(Activity a, Intent i) { return on(a, i, "menuTest"); }
+  static boolean newest(Activity a) { return on(a, a.getIntent(), "newest"); }
+  private static boolean on(Activity a, Intent i, String what) {
+    return (a.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0 && i != null && i.getBooleanExtra(what, false);
+  }
+
   /** Android sends media buttons to the app that last played sound, so play two silent seconds first. */
   static void beHeard() {
     byte[] quiet = new byte[16000 * 2 * 2];
