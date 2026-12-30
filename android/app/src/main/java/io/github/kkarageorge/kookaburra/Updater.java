@@ -25,7 +25,7 @@ class Updater {
   static final String RELEASE = "https://api.github.com/repos/kkarageorge/Kookaburra/releases/tags/android";
   static final String ACTION = "io.github.kkarageorge.kookaburra.INSTALL_STATUS";
 
-  static void check(Activity a) {
+  static void check(Activity a, boolean manual, java.util.function.BiConsumer<String, Long> done) {
     new Thread(() -> {
       try {
         JSONObject r = new JSONObject(new String(get(RELEASE), "UTF-8"));
@@ -38,16 +38,22 @@ class Updater {
           if (o.optString("name").endsWith(".apk")) apk = o.optString("browser_download_url");
         }
         long mine = a.getPackageManager().getPackageInfo(a.getPackageName(), 0).getLongVersionCode();
-        if (latest <= mine || apk == null) return;
+        if (latest <= mine || apk == null) {
+          if (done != null) a.runOnUiThread(() -> done.accept("up", mine));
+          return;
+        }
         final String url = apk; final long v = latest;
         a.runOnUiThread(() -> {
+          if (done != null) done.accept("found", v);
           if (a.isFinishing()) return;
           new AlertDialog.Builder(a).setTitle("Update Kookaburra?")
               .setMessage("A newer version of the Kookaburra app is ready (version " + v + "). It takes a few seconds.")
               .setPositiveButton("Update", (d, w) -> install(a, url))
               .setNegativeButton("Later", null).show();
         });
-      } catch (Exception ignored) { }
+      } catch (Exception e) {
+        if (done != null) a.runOnUiThread(() -> done.accept("error", 0L));
+      }
     }).start();
   }
 
