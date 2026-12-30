@@ -27,6 +27,10 @@ final class TalkTest {
   /** --ez menuTest true opens the menu, then taps Check for updates. --ez newest true pretends this is the latest version. */
   static boolean menu(Activity a, Intent i) { return on(a, i, "menuTest"); }
   static boolean newest(Activity a) { return on(a, a.getIntent(), "newest"); }
+  /** --ez signedInTest true: a made-up sign-in, to test signing out. */
+  static void signedIn(Activity a, Intent i) {
+    if (on(a, i, "signedInTest")) Api.keep(a, "{\"access_token\":\"test\",\"refresh_token\":\"test\",\"expires_at\":4102444800}");
+  }
   private static boolean on(Activity a, Intent i, String what) {
     return (a.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0 && i != null && i.getBooleanExtra(what, false);
   }

@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
     page.addView(col, new LinearLayout.LayoutParams(-1, 0, 1));
     android.widget.FrameLayout root = new android.widget.FrameLayout(this); root.setBackgroundColor(Color.WHITE);
     root.addView(page, new android.widget.FrameLayout.LayoutParams(-1, -1));
-    menu = new Drawer(this, root);
+    menu = new Drawer(this, root, this::signOut);
     menu.item("Talk", true, null);
     menu.item("Voice", false, () -> { if (!TalkService.running && voice.isEnabled()) pickVoice(); });
     root.setOnApplyWindowInsetsListener((v, in) -> {
@@ -70,6 +70,7 @@ public class MainActivity extends Activity {
     if (getIntent().getBooleanExtra("talkTest", false) && TalkService.script != null) begin();
     else if (b == null && TalkService.script == null && !Api.signedIn(this) && !getIntent().getBooleanExtra("look", false)) signIn();
     if (TalkTest.voices(this, getIntent())) pickVoice();
+    TalkTest.signedIn(this, getIntent()); // before anything draws
     if (TalkTest.menu(this, getIntent())) { menu.open(); call.postDelayed(menu::look, 6000); }
     else Updater.check(this, null);
   }
@@ -78,6 +79,11 @@ public class MainActivity extends Activity {
   @Override protected void onStop() { TalkService.watcher = null; super.onStop(); }
   @Override protected void onDestroy() { hush(); super.onDestroy(); }
 
+  private void signOut() {
+    if (TalkService.running) startService(new Intent(TalkService.END).setClass(this, TalkService.class));
+    TalkService.status = TalkService.lastYou = TalkService.lastClaude = "";
+    Api.signOut(this); draw();
+  }
   private void signIn() { startActivityForResult(new Intent(this, SignIn.class), 3); }
   @Override protected void onActivityResult(int code, int result, Intent i) {
     if (code == 3 && result == RESULT_OK) { TalkService.status = ""; allowMic(); }

@@ -31,6 +31,17 @@ final class Api {
     } catch (Exception e) { return false; }
   }
   static void forget(Context c) { synchronized (LOCK) { prefs(c).edit().clear().commit(); } }
+  /** Forgets the sign-in here at once, then tells Supabase to end this one session. The other apps stay signed in. */
+  static void signOut(Context c) {
+    String j = prefs(c).getString("json", null);
+    forget(c);
+    if (j != null) new Thread(() -> {
+      try {
+        HttpURLConnection h = open(URL_BASE + "/auth/v1/logout?scope=local", "POST", new JSONObject(j).getString("access_token"));
+        send(h, "{}"); h.getResponseCode();
+      } catch (Exception ignored) { }
+    }).start();
+  }
   static boolean signedIn(Context c) { return prefs(c).getString("json", null) != null; }
 
   static String token(Context c) throws Exception {
