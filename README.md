@@ -8,8 +8,4 @@ KK's daily briefing, as an installable web app: https://kkarageorge.github.io/Ko
 - Bump `CACHE` in `sw.js` on each change.
 - It lives in its own repo so it installs as its own app: under /Platypus/ the installed Platypus app claimed its links.
 
-## Talk to Claude (Android app)
-- A hands-free call with Claude: first item in Kookaburra's list in Android Auto, and its own "Talk to Claude" icon on the phone. Needs Android 14+.
-- `TalkService` places a self-managed phone call (Android Telecom), so the car's microphone, speakers and hang-up button work. Speech to text and the voice are the phone's own.
-- `supabase/functions/claude-talk` (deployed in Supabase, project kk-personal) answers with Claude, using KK's sign-in for data and the `ANTHROPIC_API_KEY` secret. It reads the board, briefing, notes pages and the notes page `claude-memory`; it can add to that page and leave jobs in `kb-inbox`. Conversations are kept in `car-chats`.
-- `android/talk-check.sh` tests it on an emulator. The car itself can only be tested in the car.
+`talk/` is a separate Android app that shares this repo (see its README). It does not use Kookaburra.

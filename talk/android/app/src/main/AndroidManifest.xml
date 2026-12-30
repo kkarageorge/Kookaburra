@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+  <!-- a hands-free call, so it can use the car's microphone and speakers -->
+  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+  <uses-permission android:name="android.permission.MANAGE_OWN_CALLS"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+  <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+  <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
+  <queries>
+    <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
+    <intent><action android:name="android.speech.RecognitionService"/></intent>
+  </queries>
+  <application android:label="@string/app" android:icon="@mipmap/ic_launcher" android:allowBackup="false"
+      android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+    <!-- Android Auto lists it with the media apps -->
+    <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc"/>
+    <meta-data android:name="com.google.android.gms.car.notification.SmallIcon" android:resource="@drawable/ic_stat_bird"/>
+    <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+        android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity>
+    <activity android:name=".SignIn" android:exported="false" android:windowSoftInputMode="adjustResize"
+        android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode"/>
+    <service android:name=".TalkService" android:exported="false" android:foregroundServiceType="phoneCall|microphone"/>
+    <service android:name=".CarService" android:exported="true">
+      <intent-filter><action android:name="android.media.browse.MediaBrowserService"/></intent-filter>
+    </service>
+    <receiver android:name="androidx.media.session.MediaButtonReceiver" android:exported="true">
+      <intent-filter><action android:name="android.intent.action.MEDIA_BUTTON"/></intent-filter>
+    </receiver>
+  </application>
+</manifest>

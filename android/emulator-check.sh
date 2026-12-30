@@ -13,7 +13,8 @@ for i in $(seq 1 30); do
   if grep -q "FATAL EXCEPTION" emulator-log.txt; then echo "App crashed"; ok=0; break; fi
   if grep -q "RESULT" emulator-log.txt; then break; fi
 done
-sleep 3
+# a freshly started phone can take a while to show the message
+for i in $(seq 1 20); do adb shell dumpsys notification --noredact | grep -q "pkg=$P" && break; sleep 1; done
 echo "--- notification ---" >> emulator-log.txt
 adb shell dumpsys notification --noredact | grep -A3 "pkg=$P" | head -20 >> emulator-log.txt
 echo "--- media browser ---" >> emulator-log.txt
