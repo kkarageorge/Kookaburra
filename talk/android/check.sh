@@ -35,6 +35,15 @@ menu latest "You're up to date" "--ez newest true"
 adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell uiautomator dump /sdcard/w.xml >/dev/null; w=$(adb shell cat /sdcard/w.xml)
 echo "$w" | grep -q "Close menu" && { echo "Back didn't close the menu"; ok=0; }
 echo "$w" | grep -q 'content-desc="Menu"' || { echo "Back left the app"; ok=0; }
+# signing out from the menu
+see() { adb shell uiautomator dump /sdcard/w.xml >/dev/null; adb shell cat /sdcard/w.xml; }
+tap() { # the middle of whatever has this text or description
+  b=$(see | tr '>' '\n' | grep -E "(text|content-desc)=\"$1\"" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 | tr -c '0-9\n' ' ')
+  [ -z "$b" ] && { echo "no '$1' to tap"; ok=0; return; }; set -- $b; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 1; }
+adb shell am start -W -S -n $P/.MainActivity --ez look true --ez signedInTest true --ez newest true; sleep 2
+tap Menu; adb exec-out screencap -p > talk-signout.png; tap "Sign out"
+see | grep -q "Sign in to talk to Claude" || { echo "Sign out didn't sign out"; ok=0; }
+tap Menu; see | grep -q 'text="Sign out"' && { echo "Sign out is still there when signed out"; ok=0; }
 adb shell am force-stop $P; adb logcat -c
 adb shell am start -W -n $P/.MainActivity --ez talkTest true
 one phone 60
@@ -52,5 +61,5 @@ grep -qE "voices [1-9]" talk-voices.txt || { echo "the voice list didn't open"; 
 code=$(curl -s -o /dev/null -w '%{http_code}' -X POST https://kigbyxxmhxxfdqqacrfc.supabase.co/functions/v1/claude-talk)
 echo "Claude's side answers a stranger with $code"; [ "$code" = 401 ] || ok=0
 # the pictures go in the log too, because some places that read these checks can't download files
-for f in talk-home talk-menu talk-newer talk-latest talk-phone talk-voices; do echo "PNG $f $(base64 -w0 $f.png)"; done
+for f in talk-home talk-menu talk-newer talk-latest talk-signout talk-phone talk-voices; do echo "PNG $f $(base64 -w0 $f.png)"; done
 [ $ok = 1 ] && echo "Talk check passed" || exit 1
