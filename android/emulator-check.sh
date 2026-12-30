@@ -4,6 +4,7 @@
 set -u
 P=io.github.kkarageorge.kookaburra
 adb install -r -g android/app/build/outputs/apk/debug/app-debug.apk || exit 1
+adb shell am wait-for-broadcast-idle || true  # let Android finish its 'package installed' handling first (30-Dec: it may have cleared the morning message)
 adb logcat -c
 adb shell am start -W -n $P/.MainActivity --ez selfTest true
 ok=1
@@ -25,7 +26,7 @@ adb shell pidof $P >/dev/null || { echo "App is not running any more"; ok=0; }
 grep -q "RESULT sections=" emulator-log.txt || { echo "Sample briefing didn't build"; ok=0; }
 grep -q "leaked=false" emulator-log.txt || { echo "Ticked, old or finance items would be read out"; ok=0; }
 grep -q "todo=3 priorities=2" emulator-log.txt || { echo "Wrong to-do or priority count"; ok=0; }
-grep -q "pkg=$P" emulator-log.txt || { echo "Morning message didn't post"; ok=0; }
+grep -q "pkg=$P" emulator-log.txt || { echo "Morning message didn't post"; adb logcat -d -s NotificationService:V | tail -40; ok=0; }
 grep -q "MediaBrowserService" emulator-log.txt || { echo "Car audio service not registered"; ok=0; }
 grep -q "FATAL EXCEPTION" emulator-log.txt && ok=0
 [ $ok = 1 ] && echo "Emulator check passed" || exit 1

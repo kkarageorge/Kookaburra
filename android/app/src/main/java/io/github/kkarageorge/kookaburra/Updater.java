@@ -25,7 +25,7 @@ class Updater {
   static final String RELEASE = "https://api.github.com/repos/kkarageorge/Kookaburra/releases/tags/android";
   static final String ACTION = "io.github.kkarageorge.kookaburra.INSTALL_STATUS";
 
-  static void check(Activity a) {
+  static void check(Activity a, boolean manual) {
     new Thread(() -> {
       try {
         JSONObject r = new JSONObject(new String(get(RELEASE), "UTF-8"));
@@ -38,7 +38,10 @@ class Updater {
           if (o.optString("name").endsWith(".apk")) apk = o.optString("browser_download_url");
         }
         long mine = a.getPackageManager().getPackageInfo(a.getPackageName(), 0).getLongVersionCode();
-        if (latest <= mine || apk == null) return;
+        if (latest <= mine || apk == null) {
+          if (manual) a.runOnUiThread(() -> Toast.makeText(a, "The Kookaburra app is up to date (version " + mine + ")", Toast.LENGTH_SHORT).show());
+          return;
+        }
         final String url = apk; final long v = latest;
         a.runOnUiThread(() -> {
           if (a.isFinishing()) return;
@@ -47,7 +50,9 @@ class Updater {
               .setPositiveButton("Update", (d, w) -> install(a, url))
               .setNegativeButton("Later", null).show();
         });
-      } catch (Exception ignored) { }
+      } catch (Exception e) {
+        if (manual) a.runOnUiThread(() -> Toast.makeText(a, "Couldn't check for an app update. Try again when you're online.", Toast.LENGTH_SHORT).show());
+      }
     }).start();
   }
 

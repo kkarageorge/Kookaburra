@@ -9,6 +9,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -64,6 +65,10 @@ public class MainActivity extends Activity {
         }, 3000);
       }
     });
+    // "Check for updates" at the bottom of the page's menu (KK, 30-Dec) also checks the app itself
+    web.addJavascriptInterface(new Object() {
+      @JavascriptInterface public void checkForUpdates() { runOnUiThread(() -> Updater.check(MainActivity.this, true)); }
+    }, "KookaburraAndroid");
     android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
     frame.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
     frame.setOnApplyWindowInsetsListener((v, in) -> {
@@ -83,7 +88,7 @@ public class MainActivity extends Activity {
     if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
       requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1); // for the morning message
     Morning.schedule(this);
-    Updater.check(this);
+    Updater.check(this, false);
     selfTest();
   }
 
