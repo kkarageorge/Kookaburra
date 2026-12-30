@@ -1,4 +1,4 @@
-package io.github.kkarageorge.kookaburra;
+package io.github.kkarageorge.talk;
 
 import android.Manifest;
 import android.annotation.TargetApi;
@@ -30,7 +30,6 @@ import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
-import android.speech.tts.Voice;
 import android.telecom.CallAttributes;
 import android.telecom.CallControl;
 import android.telecom.CallControlCallback;
@@ -53,7 +52,7 @@ import java.util.regex.Pattern;
  *  Each turn: listen (the phone's own speech recognition) -> ask Claude (Edge Function claude-talk) -> speak the answer. */
 @TargetApi(34)
 public class TalkService extends Service {
-  static final String TAG = "KookaburraTalk", CHANNEL = "talk", END = "io.github.kkarageorge.kookaburra.END_TALK";
+  static final String TAG = "TalkApp", CHANNEL = "talk", END = "io.github.kkarageorge.talk.END_TALK";
   static final int ID = 46, RATE = 16000;
   static final long GIVE_UP_MS = 60000; // hang up after a minute without a word
   private static final Pattern BYE = Pattern.compile("^(ok(ay)? |alright |right )?(thanks |thank you )?(claude )?((good ?)?bye( bye)?|hang up|end (the )?call|that's all|that is all|stop talking|see you later)( now| for now| thanks| thank you)?( claude)?$");
@@ -83,8 +82,8 @@ public class TalkService extends Service {
   /** Can a call start? Null if so, else what KK needs to do. */
   static String problem(Context c) {
     if (Build.VERSION.SDK_INT < 34) return "Talking to Claude needs Android 14 or later.";
-    if (c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return "When you're parked, open Talk to Claude on the phone once and allow the microphone.";
-    if (!Api.signedIn(c) && script == null) return "When you're parked, open Kookaburra on the phone once and sign in.";
+    if (c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return "When you're parked, open the app on the phone once and allow the microphone.";
+    if (!Api.signedIn(c) && script == null) return "When you're parked, open the app on the phone once and sign in.";
     return null;
   }
 
@@ -93,7 +92,7 @@ public class TalkService extends Service {
     String p = problem(c);
     if (p != null) return p;
     try { c.startForegroundService(new Intent(c, TalkService.class)); return null; }
-    catch (Exception e) { android.util.Log.w(TAG, "start refused: " + e); return "The phone wouldn't start it from here. Open Talk to Claude on the phone instead."; }
+    catch (Exception e) { android.util.Log.w(TAG, "start refused: " + e); return "The phone wouldn't start it from here. Open the app on the phone instead."; }
   }
 
   @Override public IBinder onBind(Intent i) { return null; }
@@ -105,7 +104,7 @@ public class TalkService extends Service {
     show("Calling Claude…"); lastYou = ""; lastClaude = "";
     try { startForeground(ID, note(), ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL); }
     catch (Exception e) { android.util.Log.w(TAG, "foreground refused: " + e); end("refused"); return START_NOT_STICKY; }
-    tts = new TextToSpeech(this, st -> main.post(() -> voiceReady(st == TextToSpeech.SUCCESS)));
+    tts = new TextToSpeech(this, st -> main.post(() -> voiceReady(st == TextToSpeech.SUCCESS)), Voices.engine(this));
     dial();
     return START_NOT_STICKY;
   }
@@ -118,7 +117,7 @@ public class TalkService extends Service {
       PhoneAccountHandle h = new PhoneAccountHandle(new ComponentName(this, TalkService.class), "claude");
       tm.registerPhoneAccount(PhoneAccount.builder(h, "Talk to Claude")
           .setCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED | PhoneAccount.CAPABILITY_SUPPORTS_TRANSACTIONAL_OPERATIONS).build());
-      CallAttributes a = new CallAttributes.Builder(h, CallAttributes.DIRECTION_OUTGOING, "Claude", Uri.parse("sip:claude@kookaburra.app"))
+      CallAttributes a = new CallAttributes.Builder(h, CallAttributes.DIRECTION_OUTGOING, "Claude", Uri.parse("sip:claude@talk.app"))
           .setCallType(CallAttributes.AUDIO_CALL).setCallCapabilities(CallAttributes.SUPPORTS_SET_INACTIVE).build();
       tm.addCall(a, getMainExecutor(), new OutcomeReceiver<CallControl, CallException>() {
         @Override public void onResult(CallControl c) {
@@ -179,13 +178,7 @@ public class TalkService extends Service {
   private void voiceReady(boolean ok) {
     if (over) return;
     if (!ok) { android.util.Log.w(TAG, "no text-to-speech"); end("no voice"); return; }
-    tts.setLanguage(new Locale("en", "AU"));
-    try { // the most natural Australian voice the phone has that works offline
-      Voice best = null;
-      for (Voice v : tts.getVoices()) if (v.getLocale().equals(new Locale("en", "AU")) && !v.isNetworkConnectionRequired() && !v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
-          && (best == null || v.getQuality() > best.getQuality())) best = v;
-      if (best != null && (tts.getVoice() == null || best.getQuality() > tts.getVoice().getQuality())) tts.setVoice(best);
-    } catch (Exception ignored) { }
+    Voices.apply(this, tts);
     tts.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
     tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
       @Override public void onStart(String id) { }
@@ -313,7 +306,7 @@ public class TalkService extends Service {
     if (toldNoMic || over) return;
     toldNoMic = true;
     android.util.Log.w(TAG, "microphone blocked");
-    sayAndLeave("The phone isn't letting me use the microphone. When you're parked, open Talk to Claude on the phone and start from there.");
+    sayAndLeave("The phone isn't letting me use the microphone. When you're parked, open the app on the phone and start from there.");
   }
 
   private void sayAndLeave(String s) { stopListening(); turn++; queued = 0; busy = true; leaving = true; say(s); doneAsking = true; }
@@ -375,8 +368,8 @@ public class TalkService extends Service {
   private Notification note() {
     getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CHANNEL, "Talk to Claude", NotificationManager.IMPORTANCE_DEFAULT));
     PendingIntent hang = PendingIntent.getService(this, 5, new Intent(END).setClass(this, TalkService.class), PendingIntent.FLAG_IMMUTABLE);
-    PendingIntent open = PendingIntent.getActivity(this, 6, new Intent(this, TalkActivity.class).putExtra("look", true), PendingIntent.FLAG_IMMUTABLE);
-    return new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat_kookaburra).setContentTitle("Claude").setContentText("Talking to Claude")
+    PendingIntent open = PendingIntent.getActivity(this, 6, new Intent(this, MainActivity.class).putExtra("look", true), PendingIntent.FLAG_IMMUTABLE);
+    return new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat_bird).setContentTitle("Claude").setContentText("Talking to Claude")
         .setCategory(Notification.CATEGORY_CALL).setOngoing(true).setContentIntent(open).setFullScreenIntent(open, false)
         .setStyle(Notification.CallStyle.forOngoingCall(new android.app.Person.Builder().setName("Claude").setImportant(true).build(), hang)).build();
   }

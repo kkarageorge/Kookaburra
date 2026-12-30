@@ -1,4 +1,4 @@
-package io.github.kkarageorge.kookaburra;
+package io.github.kkarageorge.talk;
 
 import android.content.Context;
 import java.io.BufferedReader;
@@ -35,7 +35,8 @@ final class TalkApi {
         h.setRequestProperty("Accept-Encoding", "identity"); // compressed answers arrive in one lump, not as Claude speaks
         try (OutputStream o = h.getOutputStream()) { o.write(chat.body().getBytes("UTF-8")); }
         int code = h.getResponseCode();
-        if (code == 401 || code == 403) throw new Api.SignedOut("Your sign-in has expired. When you're parked, open Kookaburra on the phone and sign in again.");
+        if (code == 401) { Api.forget(c); throw new Api.SignedOut(Api.NEEDED); }
+        if (code == 403) { Api.forget(c); throw new Api.SignedOut("That account can't see your board. When you're parked, open the app and sign in with your Petrelis account."); }
         if (code != 200) throw new Exception("HTTP " + code);
         in = new BufferedReader(new InputStreamReader(h.getInputStream(), "UTF-8"));
       }

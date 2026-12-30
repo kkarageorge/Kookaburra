@@ -36,8 +36,7 @@ import java.util.concurrent.Executors;
  *  one section after another; next and previous jump between sections; pause stops at the current sentence. */
 public class BriefingService extends MediaBrowserServiceCompat {
   static final String TAG = "KookaburraAudio";
-  static final String ALL = "all", TALK = "talk";
-  static boolean testTalk; // emulator check only
+  static final String ALL = "all";
   /** Who may browse and play: this app, Android Auto, the phone's own media controls, Bluetooth, Google Assistant. */
   static final Set<String> CALLERS = new HashSet<>(Arrays.asList(
       "io.github.kkarageorge.kookaburra", "com.google.android.projection.gearhead", "com.android.systemui",
@@ -54,7 +53,6 @@ public class BriefingService extends MediaBrowserServiceCompat {
   private final List<Integer> sectionStart = new ArrayList<>();
   private final List<String> sectionTitle = new ArrayList<>();
   private int pos;
-  private boolean talkLast; // the last thing picked was Talk to Claude, so Play starts it again
   private int state = PlaybackStateCompat.STATE_NONE;
   private AudioManager am;
   private AudioFocusRequest focus;
@@ -67,11 +65,9 @@ public class BriefingService extends MediaBrowserServiceCompat {
     session = new MediaSessionCompat(this, "Kookaburra");
     session.setSessionActivity(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE));
     session.setCallback(new MediaSessionCompat.Callback() {
-      @Override public void onPlay() { if (talkLast) talk(); else if (lines.isEmpty()) startFrom(ALL); else resume(); }
+      @Override public void onPlay() { if (lines.isEmpty()) startFrom(ALL); else resume(); }
       @Override public void onPlayFromMediaId(String id, Bundle extras) { startFrom(id); }
-      @Override public void onPlayFromSearch(String query, Bundle extras) { // "Hey Google, play Kookaburra", or "play Claude on Kookaburra"
-        startFrom(query != null && query.toLowerCase(java.util.Locale.ROOT).matches(".*\\b(claude|cloud|talk)\\b.*") ? TALK : ALL);
-      }
+      @Override public void onPlayFromSearch(String query, Bundle extras) { startFrom(ALL); } // "Hey Google, play Kookaburra"
       @Override public void onPause() { pause(); }
       @Override public void onStop() { stopAll(); }
       @Override public void onSkipToNext() { jump(+1); }
@@ -103,7 +99,6 @@ public class BriefingService extends MediaBrowserServiceCompat {
     result.detach();
     io.execute(() -> {
       List<MediaBrowserCompat.MediaItem> items = new ArrayList<>();
-      items.add(item(TALK, "Talk to Claude", "Hands-free, like a phone call"));
       try {
         Briefing b = Briefing.load(this);
         main.post(() -> brief = b);
@@ -123,19 +118,7 @@ public class BriefingService extends MediaBrowserServiceCompat {
         MediaBrowserCompat.MediaItem.FLAG_PLAYABLE);
   }
 
-  /** Starts a hands-free call with Claude. Android Auto puts its own call screen over this one. */
-  private void talk() {
-    talkLast = true;
-    if (state == PlaybackStateCompat.STATE_PLAYING && tts != null) tts.stop();
-    session.setMetadata(new MediaMetadataCompat.Builder().putString(MediaMetadataCompat.METADATA_KEY_TITLE, "Talk to Claude")
-        .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Press play to call again").putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, art).build());
-    String problem = TalkService.start(this);
-    setState(problem == null ? PlaybackStateCompat.STATE_PAUSED : PlaybackStateCompat.STATE_ERROR, problem);
-  }
-
   private void startFrom(String id) {
-    if (TALK.equals(id)) { talk(); return; }
-    talkLast = false;
     setState(PlaybackStateCompat.STATE_BUFFERING, null);
     io.execute(() -> {
       try {
@@ -248,7 +231,6 @@ public class BriefingService extends MediaBrowserServiceCompat {
   }
 
   @Override public int onStartCommand(Intent i, int f, int id) {
-    if (testTalk) { testTalk = false; talkLast = true; setState(PlaybackStateCompat.STATE_PAUSED, null); TalkTest.beHeard(); }
     androidx.media.session.MediaButtonReceiver.handleIntent(session, i);
     return START_NOT_STICKY;
   }
