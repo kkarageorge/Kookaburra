@@ -20,6 +20,7 @@ one() { # name, seconds
   [ -z "$open" ] || { echo "$1: call left open"; ok=0; }
 }
 apk=$(ls talk/android/app/build/outputs/apk/debug/*.apk); adb install -r -g "$apk" || exit 1
+adb shell wm size 1248x1972; adb shell wm density 520 # the Fold 8 cover screen
 adb logcat -c; adb shell am start -W -n $P/.MainActivity --ez look true; sleep 3; adb exec-out screencap -p > talk-home.png
 adb shell am force-stop $P; adb logcat -c
 adb shell am start -W -n $P/.MainActivity --ez talkTest true
@@ -37,4 +38,6 @@ sleep 2; adb exec-out screencap -p > talk-voices.png; cat talk-voices.txt
 grep -qE "voices [1-9]" talk-voices.txt || { echo "the voice list didn't open"; ok=0; }
 code=$(curl -s -o /dev/null -w '%{http_code}' -X POST https://kigbyxxmhxxfdqqacrfc.supabase.co/functions/v1/claude-talk)
 echo "Claude's side answers a stranger with $code"; [ "$code" = 401 ] || ok=0
+# the pictures go in the log too, because some places that read these checks can't download files
+for f in talk-home talk-phone talk-voices; do echo "PNG $f $(base64 -w0 $f.png)"; done
 [ $ok = 1 ] && echo "Talk check passed" || exit 1
