@@ -15,14 +15,16 @@ one() { # name, seconds
   [ "$(grep -c "say [0-9]* letters" "talk-$1.txt")" -ge 5 ] || { echo "$1: not everything was spoken"; ok=0; }
   grep -q "ended: goodbye" "talk-$1.txt" || { echo "$1: the call didn't end by itself"; ok=0; }
   grep -q FATAL "talk-$1.txt" && { echo "$1: crashed"; ok=0; }
-  adb shell dumpsys telecom | grep -A3 "mCalls:" | grep -qi kkarageorge.talk && { echo "$1: call left open"; ok=0; }
+  # the phone takes a moment to clear a call after the app hangs up
+  for i in $(seq 1 10); do open=$(adb shell dumpsys telecom | grep -A3 "mCalls:" | grep -i kkarageorge.talk); [ -z "$open" ] && break; sleep 1; done
+  [ -z "$open" ] || { echo "$1: call left open"; ok=0; }
 }
 apk=$(ls talk/android/app/build/outputs/apk/debug/*.apk); adb install -r -g "$apk" || exit 1
 adb logcat -c; adb shell am start -W -n $P/.MainActivity --ez look true; sleep 3; adb exec-out screencap -p > talk-home.png
 adb shell am start -W -S -n $P/.MainActivity --ez look true --ez voiceTest true
-for i in $(seq 1 30); do sleep 1; adb logcat -d -s TalkApp:V AndroidRuntime:E > talk-voices.txt; grep -qE "voices |FATAL" talk-voices.txt && break; done
+for i in $(seq 1 60); do sleep 1; adb logcat -d -s TalkApp:V AndroidRuntime:E > talk-voices.txt; grep -qE "voices |FATAL" talk-voices.txt && break; done
 sleep 2; adb exec-out screencap -p > talk-voices.png; cat talk-voices.txt
-grep -qE "voices [0-9]" talk-voices.txt || { echo "the voice list didn't open"; ok=0; }
+grep -qE "voices [1-9]" talk-voices.txt || { echo "the voice list didn't open"; ok=0; }
 adb shell am force-stop $P; adb logcat -c
 adb shell am start -W -n $P/.MainActivity --ez talkTest true
 one phone 60

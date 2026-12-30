@@ -116,7 +116,7 @@ public class MainActivity extends Activity {
   private void hush() { if (sampler != null) { try { sampler.stop(); sampler.shutdown(); } catch (Exception ignored) { } sampler = null; } }
 
   private void pickVoice() {
-    voice.setEnabled(false);
+    voice.setEnabled(false); voice.setText("Loading");
     hush();
     sampler = new TextToSpeech(this, st -> runOnUiThread(() -> {
       if (sampler == null || isDestroyed()) return;
@@ -138,11 +138,11 @@ public class MainActivity extends Activity {
       if (st == TextToSpeech.SUCCESS) found.addAll(Voices.list(t[0], e.name, e.name.startsWith("com.samsung") ? "Samsung" : e.name.startsWith("com.google") ? "Google" : e.label));
       next.run();
     }), e.name);
-    voice.postDelayed(next, 5000); // one that never answers mustn't block the rest
+    voice.postDelayed(next, 15000); // one that never answers mustn't block the rest
   }
 
   private void showVoices(List<Voices.Choice> all) {
-    voice.setEnabled(true);
+    voice.setEnabled(true); voice.setText("Voice");
     android.util.Log.i(TalkService.TAG, "voices " + all.size());
     AlertDialog.Builder d = new AlertDialog.Builder(this).setNeutralButton("More Voices", (x, w) -> {
       try { startActivity(new Intent("com.android.settings.TTS_SETTINGS")); } catch (Exception e) { startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS)); }
