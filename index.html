@@ -86,7 +86,7 @@ ul.rows{list-style:none;margin:0;padding:0}
 .r.open{background:var(--band)}
 /* ask box */
 .ask{margin:0 12px 12px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px}
-.skp{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 10px;padding:0 0 10px;border-bottom:1px solid var(--line)}.skp[hidden]{display:none}.skp span{font-size:14px;color:var(--muted);flex-basis:100%}
+.skp{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;margin:0 0 10px;padding:0 0 10px;border-bottom:1px solid var(--line)}.skp[hidden]{display:none}.skp span{font-size:14px;color:var(--muted);margin-left:4px}.skp .btn{min-height:40px;padding:6px 9px;font-size:14px;white-space:nowrap}
 #toast .undo{margin-left:8px;border:0;background:none;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:4px 6px}
 .ask label{display:block;margin:0 0 6px;font-size:14px;color:var(--muted)}
 .ask textarea{width:100%;min-height:84px;font:16px/1.4 var(--font);padding:8px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--fg);resize:vertical}
@@ -386,7 +386,7 @@ function pmBuild(){pmDr.textContent='';
   if(document.getElementById('pl-acct')){const so=document.createElement('button');so.type='button';so.className='pm-it pm-so';so.textContent='Sign out';
    so.onclick=()=>{const x=document.getElementById('pl-acct');if(x)x.click()};u.append(so)}
   pmDr.append(u)}}
-const MINE='kookaburra-v10';
+const MINE='kookaburra-v11';
 const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
 const verLine=()=>{const v=appVer();return v?'App version '+v:HOSTED&&/\d+$/.test(MINE)?'Version '+MINE.match(/\d+$/)[0]:''};
 let updT=0;
@@ -416,10 +416,10 @@ addEventListener('touchend',e=>{if(pmSx==null)return;const t=e.changedTouches[0]
 
 /* ---------- Tell Claude box: one element, moved, never rebuilt ---------- */
 const askEl=document.createElement('div');askEl.className='ask';
-askEl.innerHTML='<div class="skp" id="ask-skp"><span>Not now?</span><button type="button" class="btn" data-skip="dismiss">Dismiss</button><button type="button" class="btn" data-skip="1">Snooze to tomorrow</button><button type="button" class="btn" data-skip="7">Snooze a week</button></div><label for="ask-txt">Tell Claude what to do about this. It goes to your main Claude chat with the item.</label><textarea id="ask-txt" placeholder="For example: draft a reply for me"></textarea><div class="row"><button type="button" class="btn primary" id="ask-send">Send to Claude</button><button type="button" class="btn" id="ask-copy" hidden>Copy</button><button type="button" class="btn" id="ask-close">Close</button><span class="out" id="ask-out" role="status"></span></div>';
+askEl.innerHTML='<div class="skp" id="ask-skp"><button type="button" class="btn" data-skip="dismiss">Dismiss</button><span>Snooze</span><button type="button" class="btn" data-skip="1">Tomorrow</button><button type="button" class="btn" data-skip="7">A week</button></div><label for="ask-txt">Tell Claude what to do about this. It goes to your main Claude chat with the item.</label><textarea id="ask-txt" placeholder="For example: draft a reply for me"></textarea><div class="row"><button type="button" class="btn primary" id="ask-send">Send to Claude</button><button type="button" class="btn" id="ask-copy" hidden>Copy</button><button type="button" class="btn" id="ask-close">Close</button><span class="out" id="ask-out" role="status"></span></div>';
 const ta=askEl.querySelector('#ask-txt'),aout=askEl.querySelector('#ask-out'),acopy=askEl.querySelector('#ask-copy'),asend=askEl.querySelector('#ask-send');
 const say=t=>{aout.textContent=t};const askSkp=askEl.querySelector('#ask-skp');
-const toggle=key=>{openKey=openKey===key?'':key;ta.value='';say('');acopy.hidden=true;asend.disabled=false;draw();if(openKey){ta.focus()}};
+const toggle=(key,typing)=>{openKey=openKey===key?'':key;ta.value='';say('');acopy.hidden=true;asend.disabled=false;draw();if(openKey&&askEl.parentNode)try{askEl.parentNode.scrollIntoView({block:'nearest',inline:'nearest'})}catch(e){}if(openKey&&typing){ta.focus()}};
 const textFor=(e,ins)=>`Daily briefing ${D.date}, ${e.section}: "${e.t}" (item ${e.id}). ${ins}`;
 const copyNow=(e,ins,lead)=>{const t=textFor(e,ins);const shown=()=>{acopy.hidden=false;ta.value=t;ta.focus();ta.select();say(lead+' Copy the text in the box and paste it in your Claude chat.')};try{navigator.clipboard.writeText(t).then(()=>say(lead+' Your note is copied, so paste it in your Claude chat.'),shown)}catch(err){shown()}};
 async function send(){
@@ -449,10 +449,11 @@ askEl.addEventListener('click',ev=>{ev.stopPropagation();
  else if(ev.target.id==='ask-send')send();
  else if(ev.target.id==='ask-copy'){const e=reg.get(openKey);if(!e)return;const t=textFor(e,(ta.value||'').trim()||'(what you want)');const shown=()=>{ta.value=t;ta.focus();ta.select();say('Copy failed here. The message is selected in the box, so copy it yourself.')};try{navigator.clipboard.writeText(t).then(()=>say('Copied. Paste it in your Claude chat.'),shown)}catch(err){shown()}}});
 askEl.addEventListener('keydown',ev=>{if(ev.key==='Escape')toggle(openKey)});
+ta.addEventListener('focus',()=>setTimeout(()=>{try{ta.scrollIntoView({block:'nearest'})}catch(e){}},300));
 document.querySelector('main').addEventListener('click',ev=>{
  if(ev.target.closest('.cb,a,.ask'))return;
  const b=ev.target.closest('[data-tell],[data-open]');if(!b)return;
- const key=b.dataset.tell||b.dataset.open;if(reg.has(key))toggle(key)});
+ const key=b.dataset.tell||b.dataset.open;if(reg.has(key))toggle(key,!!b.dataset.tell&&!skippable.has(key))});
 
 /* ---------- ticks ---------- */
 document.querySelector('main').addEventListener('change',async ev=>{
