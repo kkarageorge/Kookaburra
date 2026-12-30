@@ -20,12 +20,13 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** Checks the "talk" release on GitHub, when the app opens and from the menu. If it has a newer version, asks once and
- *  installs it with one tap. say, from the menu only, is told how the check went. */
+ *  installs it with one tap. say, from the menu only, hears true
+ *  (update found), false (up to date) or null (couldn't check). */
 class Updater {
   static final String RELEASE = "https://api.github.com/repos/kkarageorge/Kookaburra/releases/tags/talk";
   static final String ACTION = "io.github.kkarageorge.talk.INSTALL_STATUS";
 
-  static void check(Activity a, java.util.function.Consumer<String> say) {
+  static void check(Activity a, java.util.function.Consumer<Boolean> say) {
     new Thread(() -> {
       try {
         JSONObject r = new JSONObject(new String(get(RELEASE), "UTF-8"));
@@ -40,8 +41,8 @@ class Updater {
         long mine = a.getPackageManager().getPackageInfo(a.getPackageName(), 0).getLongVersionCode();
         if (TalkTest.newest(a)) mine = latest;
         if (latest == 0 || (latest > mine && apk == null)) throw new Exception("release not readable");
-        if (latest <= mine) { tell(a, say, "You have the latest version"); return; }
-        tell(a, say, "Update ready");
+        if (latest <= mine) { tell(a, say, false); return; }
+        tell(a, say, true);
         final String url = apk; final long v = latest;
         a.runOnUiThread(() -> {
           if (a.isFinishing()) return;
@@ -50,11 +51,11 @@ class Updater {
               .setPositiveButton("Update", (d, w) -> install(a, url))
               .setNegativeButton("Later", null).show();
         });
-      } catch (Exception e) { tell(a, say, "Couldn't check. Tap to try again."); }
+      } catch (Exception e) { tell(a, say, null); }
     }).start();
   }
 
-  private static void tell(Activity a, java.util.function.Consumer<String> say, String t) {
+  private static void tell(Activity a, java.util.function.Consumer<Boolean> say, Boolean t) {
     if (say != null) a.runOnUiThread(() -> { if (!a.isDestroyed()) say.accept(t); });
   }
 

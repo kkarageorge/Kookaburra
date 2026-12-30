@@ -30,8 +30,8 @@ menu() { # name, what it should say, extra
   sleep 1; adb exec-out screencap -p > "talk-$1.png"; cat "talk-$1.txt"
   grep -q "update check: $2" "talk-$1.txt" || { echo "$1: the update check didn't say '$2'"; ok=0; }
 }
-menu newer "Update ready" ""
-menu latest "You have the latest version" "--ez newest true"
+menu newer "Update found" ""
+menu latest "You're up to date" "--ez newest true"
 adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell uiautomator dump /sdcard/w.xml >/dev/null; w=$(adb shell cat /sdcard/w.xml)
 echo "$w" | grep -q "Close menu" && { echo "Back didn't close the menu"; ok=0; }
 echo "$w" | grep -q 'content-desc="Menu"' || { echo "Back left the app"; ok=0; }

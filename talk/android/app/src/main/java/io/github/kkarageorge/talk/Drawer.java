@@ -18,13 +18,15 @@ import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
 /** The menu all KK's apps share: it slides in from the left, the X sits where the menu button was, and Check for updates
- *  is at the bottom. Sizes match #pm-drawer in Kookaburra's index.html. */
+ *  is at the bottom with how the check went under it. Sizes match #pm-drawer in Kookaburra's index.html. */
 final class Drawer {
-  static final int MENU = 0, CLOSE = 1;
+  static final int MENU = 0, CLOSE = 1, CHECK = 2;
   private final Activity a;
   private final View veil;
   private final LinearLayout panel, items;
-  private final TextView update;
+  private final TextView status;
+  private final View update;
+  private final Runnable late = () -> tell("Couldn't check. Try again.", false);
   private final int wide;
   private final OnBackInvokedCallback back = this::close;
   private boolean open;
@@ -42,9 +44,14 @@ final class Drawer {
     items = new LinearLayout(a); items.setOrientation(LinearLayout.VERTICAL); items.setPadding(0, dp(8), 0, 0);
     panel.addView(items, new LinearLayout.LayoutParams(-1, 0, 1));
     panel.addView(line(a), new LinearLayout.LayoutParams(-1, 1));
-    update = row("Check for updates", false); update.setOnClickListener(v -> look());
-    update.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-    panel.addView(update);
+    TextView label = row("Check for updates", false); label.setBackground(null);
+    label.setCompoundDrawablesRelativeWithIntrinsicBounds(new Lines(CHECK, a.getResources().getDisplayMetrics().density), null, null, null); label.setCompoundDrawablePadding(dp(10));
+    status = new TextView(a); status.setTextSize(13); status.setTextColor(Color.rgb(0x61, 0x61, 0x61)); status.setPadding(dp(50), 0, dp(18), dp(16));
+    status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    LinearLayout box = new LinearLayout(a); box.setOrientation(LinearLayout.VERTICAL); box.addView(label); box.addView(status);
+    box.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.argb(24, 0, 0, 0)), new ColorDrawable(Color.WHITE), null));
+    box.setOnClickListener(v -> look()); update = box;
+    panel.addView(box, new LinearLayout.LayoutParams(-1, -2));
     root.addView(panel, new FrameLayout.LayoutParams(wide, -1, Gravity.LEFT));
   }
 
@@ -83,7 +90,7 @@ final class Drawer {
 
   void open() {
     if (open) return;
-    open = true; update.setText("Check for updates"); update.setEnabled(true);
+    open = true; if (update.isEnabled()) status.setText(version());
     veil.setVisibility(View.VISIBLE); panel.setVisibility(View.VISIBLE); panel.setTranslationX(-wide);
     panel.animate().translationX(0).setDuration(200).withEndAction(null);
     a.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back);
@@ -97,19 +104,39 @@ final class Drawer {
   }
 
   void look() {
-    update.setEnabled(false); update.setText("Checking…");
-    Updater.check(a, said -> { update.setEnabled(true); update.setText(said); android.util.Log.i(TalkService.TAG, "update check: " + said); });
+    update.setEnabled(false); status.setText("Checking…"); status.postDelayed(late, 20000);
+    Updater.check(a, found -> {
+      if (update.isEnabled()) return; // answered after we gave up
+      if (found == null) tell("Couldn't check. Try again.", false);
+      else if (found) tell("Update found", true);
+      else tell("You're up to date \u00b7 " + version(), false);
+    });
+  }
+
+  private void tell(String s, boolean shut) {
+    status.removeCallbacks(late); update.setEnabled(true); status.setText(s);
+    android.util.Log.i(TalkService.TAG, "update check: " + s);
+    if (shut) close();
+  }
+
+  private String version() {
+    try { return "App version " + a.getPackageManager().getPackageInfo(a.getPackageName(), 0).getLongVersionCode(); } catch (Exception e) { return ""; }
   }
 
   private int dp(int n) { return Math.round(n * a.getResources().getDisplayMetrics().density); }
 
-  /** Three lines or an X, drawn the same as in the other apps (24-unit picture shown at 26). */
+  /** Three lines, an X or a circular arrow, drawn the same as in the other apps (24-unit pictures). */
   private static final class Lines extends android.graphics.drawable.Drawable {
     private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path(); private final int size;
     Lines(int icon, float d) {
-      size = Math.round(26 * d); float s = size / 24f;
-      p.setStyle(android.graphics.Paint.Style.STROKE); p.setStrokeWidth(2.4f * s); p.setStrokeCap(android.graphics.Paint.Cap.ROUND); p.setColor(MainActivity.INK);
+      size = Math.round((icon == CHECK ? 22 : 26) * d); float s = size / 24f;
+      p.setStyle(android.graphics.Paint.Style.STROKE); p.setStrokeWidth((icon == CHECK ? 2.2f : 2.4f) * s); p.setStrokeJoin(android.graphics.Paint.Join.ROUND); p.setStrokeCap(android.graphics.Paint.Cap.ROUND); p.setColor(MainActivity.INK);
+      if (icon == CHECK) {
+        path.addArc(4 * s, 4 * s, 20 * s, 20 * s, 0, 315); path.lineTo(20 * s, 9 * s);
+        path.moveTo(20 * s, 4 * s); path.lineTo(20 * s, 9 * s); path.lineTo(15 * s, 9 * s);
+        return;
+      }
       float[][] l = icon == MENU ? new float[][]{{4, 6, 20, 6}, {4, 12, 20, 12}, {4, 18, 20, 18}} : new float[][]{{6, 6, 18, 18}, {18, 6, 6, 18}};
       for (float[] q : l) { path.moveTo(q[0] * s, q[1] * s); path.lineTo(q[2] * s, q[3] * s); }
     }
