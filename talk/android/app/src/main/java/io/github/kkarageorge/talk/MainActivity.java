@@ -15,7 +15,6 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.widget.Button;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -29,6 +28,7 @@ public class MainActivity extends Activity {
   private TextView state, words;
   private Button call, voice;
   private boolean asked;
+  private Drawer menu;
   private TextToSpeech sampler;
 
   @Override protected void onCreate(Bundle b) {
@@ -36,13 +36,9 @@ public class MainActivity extends Activity {
     int pad = dp(16);
     LinearLayout page = column();
     page.setBackgroundColor(Color.WHITE);
-    // the header all KK's apps share: white, 56 high, 28 logo, name in the logo's colour
-    LinearLayout bar = new LinearLayout(this); bar.setGravity(Gravity.CENTER_VERTICAL); bar.setPadding(pad, 0, pad, 0);
-    ImageView logo = new ImageView(this); logo.setImageResource(R.mipmap.ic_launcher); logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(28), dp(28)); lp.rightMargin = dp(8); bar.addView(logo, lp);
-    TextView name = text(getString(R.string.app), 19, BRAND); name.setTypeface(Typeface.DEFAULT_BOLD); bar.addView(name);
-    page.addView(bar, new LinearLayout.LayoutParams(-1, dp(56)));
-    View line = new View(this); line.setBackgroundColor(LINE); page.addView(line, new LinearLayout.LayoutParams(-1, 1));
+    // the header all KK's apps share: white, 56 high, menu on the left, 28 logo, name in the logo's colour
+    page.addView(Drawer.header(this, Drawer.MENU, v -> menu.open()), new LinearLayout.LayoutParams(-1, dp(56)));
+    page.addView(Drawer.line(this), new LinearLayout.LayoutParams(-1, 1));
 
     LinearLayout col = column(); col.setPadding(pad, pad, pad, pad); col.setBackgroundColor(Color.rgb(0xF5, 0xF5, 0xF5));
     state = text("", 20, INK); state.setTypeface(Typeface.DEFAULT_BOLD); state.setPadding(0, 0, 0, dp(12));
@@ -57,19 +53,25 @@ public class MainActivity extends Activity {
     row.addView(call, cp); row.addView(voice, new LinearLayout.LayoutParams(dp(100), dp(56)));
     LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2); rp.topMargin = dp(12); col.addView(row, rp);
     page.addView(col, new LinearLayout.LayoutParams(-1, 0, 1));
-    page.setOnApplyWindowInsetsListener((v, in) -> {
+    android.widget.FrameLayout root = new android.widget.FrameLayout(this); root.setBackgroundColor(Color.WHITE);
+    root.addView(page, new android.widget.FrameLayout.LayoutParams(-1, -1));
+    menu = new Drawer(this, root);
+    menu.item("Talk", true, null);
+    menu.item("Voice", false, () -> { if (!TalkService.running && voice.isEnabled()) pickVoice(); });
+    root.setOnApplyWindowInsetsListener((v, in) -> {
       android.graphics.Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
       v.setPadding(i.left, i.top, i.right, i.bottom);
       return WindowInsets.CONSUMED;
     });
-    setContentView(page);
+    setContentView(root);
     int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
     getWindow().getInsetsController().setSystemBarsAppearance(light, light);
     TalkTest.maybe(this, getIntent());
     if (getIntent().getBooleanExtra("talkTest", false) && TalkService.script != null) begin();
     else if (b == null && TalkService.script == null && !Api.signedIn(this) && !getIntent().getBooleanExtra("look", false)) signIn();
     if (TalkTest.voices(this, getIntent())) pickVoice();
-    Updater.check(this);
+    if (TalkTest.menu(this, getIntent())) { menu.open(); call.postDelayed(menu::look, 6000); }
+    else Updater.check(this, null);
   }
 
   @Override protected void onStart() { super.onStart(); TalkService.watcher = (s, y, c) -> runOnUiThread(this::draw); draw(); }
