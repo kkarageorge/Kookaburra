@@ -141,6 +141,28 @@ footer{font-size:13px;color:var(--hint);padding:14px 2px 0;line-height:1.45}
 #pm-drawer button.pm-it[aria-current="true"]{font-weight:600;background:var(--tile);box-shadow:inset 4px 0 0 var(--accent)}
 @media (prefers-reduced-motion:reduce){#pm-drawer{transition:none}}
 main section.panel,#side{scroll-margin-top:64px}
+/* phone: each section is a card; swipe left/right between cards, scroll each card up and down (30-Dec, KK) */
+#dots{display:none}
+@media(max-width:600px){
+html,body{height:100%;overflow:hidden}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;padding-bottom:0}
+#bar{flex:none}
+.wrap{flex:1;min-height:0;min-width:0;width:100%;margin:0;box-sizing:border-box;display:flex;flex-direction:column;padding:8px 0 0}
+#alerts{margin:0 12px 8px}
+.sum{margin:0 12px 8px;font-size:15px}
+main.cols{flex:1;min-height:0;display:flex;align-items:stretch;gap:12px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;padding:0 12px 4px;scroll-padding:0 12px;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+main.cols::-webkit-scrollbar{display:none}
+.c1,.c2{display:contents}
+main section.panel,#side{flex:0 0 100%;box-sizing:border-box;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;overscroll-behavior-y:contain;scroll-margin-top:0}
+#side{display:flex;flex-direction:column;gap:12px}
+#side>*{flex:none}
+#side:empty{display:none}
+#foot{display:none}
+#dots{display:flex;flex:none;justify-content:center;gap:2px;padding:2px 0 calc(6px + env(safe-area-inset-bottom,0px))}
+#dots button{width:24px;height:20px;border:0;background:none;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer}
+#dots button::before{content:"";width:8px;height:8px;border-radius:50%;background:#C8C8C8}
+#dots button[aria-current="true"]::before{background:var(--brand);width:18px;border-radius:4px}
+}
 #toast{bottom:calc(68px + env(safe-area-inset-bottom,0px))!important}
 </style></head>
 <body>
@@ -163,6 +185,7 @@ main section.panel,#side{scroll-margin-top:64px}
   <div class="stack" id="side"></div>
  </div>
 </main>
+<div id="dots" aria-label="Sections"></div>
 <footer id="foot"></footer>
 </div>
 <div id="pm-veil"></div><nav id="pm-drawer" aria-label="Sections" aria-hidden="true"></nav>
@@ -321,12 +344,19 @@ const TABS=[['prio','Top priorities'],['todo','To do'],['today','Today'],['comin
 let tabAt='',tabLock=0;
 const pmBtn=$('pm-btn'),pmVeil=$('pm-veil'),pmDr=$('pm-drawer');
 function tabTargets(){return TABS.filter(([id])=>{const el=$(id);return el&&!el.hidden&&(id!=='side'||el.children.length)})}
-function drawTabs(){const n=tabTargets().length;pmBtn.hidden=n<2;if(n<2&&pmDr.classList.contains('open'))pmClose();markTab()}
-function markTab(){if(Date.now()<tabLock)return;const list=tabTargets();if(!list.length)return;
+const SWIPE=matchMedia('(max-width:600px)'),dotsEl=$('dots'),carEl=document.querySelector('main.cols');
+function drawDots(){if(!dotsEl)return;const list=SWIPE.matches?tabTargets():[];const key=list.map(x=>x[0]).join()+'|'+tabAt;if(dotsEl.dataset.k===key)return;dotsEl.dataset.k=key;dotsEl.textContent='';
+ if(list.length<2)return;for(const [id,l] of list){const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',l);b.setAttribute('aria-current',String(id===tabAt));b.onclick=()=>goTo(id);dotsEl.append(b)}}
+function goTo(id){tabAt=id;tabLock=Date.now()+900;const sm=matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
+ if(SWIPE.matches){carEl.scrollTo({left:$(id).offsetLeft-carEl.offsetLeft-12,behavior:sm})}else $(id).scrollIntoView({behavior:sm,block:'start'});drawDots()}
+let carTouched=false;carEl.addEventListener('touchstart',()=>{carTouched=true},{passive:true});carEl.addEventListener('wheel',()=>{carTouched=true},{passive:true});
+function drawTabs(){if(SWIPE.matches&&!carTouched&&Date.now()>=tabLock)carEl.scrollLeft=0;const n=tabTargets().length;pmBtn.hidden=n<2;if(n<2&&pmDr.classList.contains('open'))pmClose();markTab()}
+function markTab(){if(Date.now()<tabLock){drawDots();return}const list=tabTargets();if(!list.length)return;
+ if(SWIPE.matches){const x0=carEl.getBoundingClientRect().left+12;let best=list[0][0],bd=1e9;for(const [id] of list){const d=Math.abs($(id).getBoundingClientRect().left-x0);if(d<bd){bd=d;best=id}}tabAt=best;drawDots();return}
  let cur=list[0][0];const line=innerHeight*0.35;
  for(const [id] of list){if($(id).getBoundingClientRect().top<=line)cur=id}
  if(innerHeight+scrollY>=document.documentElement.scrollHeight-4)cur=list[list.length-1][0];
- tabAt=cur}
+ tabAt=cur;drawDots()}
 function pmBuild(){pmDr.textContent='';
  const h=document.createElement('div');h.className='pm-head';
  const x=document.createElement('button');x.type='button';x.className='pm-x';x.setAttribute('aria-label','Close menu');
@@ -336,8 +366,7 @@ function pmBuild(){pmDr.textContent='';
  const g=document.createElement('div');g.className='pm-grp';g.textContent='Jump to';pmDr.append(g);
  for(const [id,l] of tabTargets()){const b=document.createElement('button');b.type='button';b.className='pm-it';b.textContent=l;
   b.setAttribute('aria-current',String(id===tabAt));
-  b.onclick=()=>{pmClose();tabAt=id;tabLock=Date.now()+900;
-   $(id).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})};
+  b.onclick=()=>{pmClose();goTo(id)};
   pmDr.append(b)}}
 function pmOpen(){markTab();pmBuild();pmDr.classList.add('open');pmVeil.classList.add('open');pmDr.setAttribute('aria-hidden','false');pmBtn.setAttribute('aria-expanded','true');
  const f=pmDr.querySelector('.pm-it[aria-current="true"]')||pmDr.querySelector('.pm-it');if(f)f.focus({preventScroll:true})}
@@ -345,10 +374,11 @@ function pmClose(){pmDr.classList.remove('open');pmVeil.classList.remove('open')
 pmBtn.onclick=()=>pmDr.classList.contains('open')?pmClose():pmOpen();pmVeil.onclick=pmClose;
 addEventListener('keydown',e=>{if(e.key==='Escape'&&pmDr.classList.contains('open'))pmClose()});
 addEventListener('scroll',()=>markTab(),{passive:true});
+carEl.addEventListener('scroll',()=>markTab(),{passive:true});
 addEventListener('resize',()=>drawTabs());
 /* swipe in from the left edge opens it; swipe left on it closes it */
 let pmSx=null,pmSy=0;
-addEventListener('touchstart',e=>{const t=e.touches[0];pmSx=(t.clientX<24||pmDr.classList.contains('open'))?t.clientX:null;pmSy=t.clientY},{passive:true});
+addEventListener('touchstart',e=>{const t=e.touches[0];pmSx=((t.clientX<24&&!SWIPE.matches)||pmDr.classList.contains('open'))?t.clientX:null;pmSy=t.clientY},{passive:true});
 addEventListener('touchend',e=>{if(pmSx==null)return;const t=e.changedTouches[0],dx=t.clientX-pmSx,dy=Math.abs(t.clientY-pmSy);
  if(dy<60&&!pmBtn.hidden){if(!pmDr.classList.contains('open')&&dx>60)pmOpen();else if(pmDr.classList.contains('open')&&dx<-60)pmClose()}pmSx=null},{passive:true});
 
