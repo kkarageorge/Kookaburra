@@ -133,11 +133,12 @@ class ClaudeScreen(private val roots: List<UiNode> = emptyList()) {
         private val VOICE =
             setOf("voice mode", "talk with claude", "start voice mode", "use voice mode", "voice chat")
         private val END = setOf(
-            "stop", "stop voice mode", "stop voice", "end", "end voice mode", "end voice", "end voice chat",
+            "stop", "stop voice chat", "stop voice mode", "stop voice", "end", "end voice mode", "end voice",
+            "end voice chat",
             "end conversation", "end chat", "exit", "exit voice mode", "leave voice mode", "close voice mode",
             "close voice", "close",
         )
-        // Claude's exact words aren't documented, so these are the likely ones.
+        // Version 1.261225 shows no such words, see [Turns]. These are kept in case another version does.
         private val ACTIVITIES = mapOf(
             Activity.LISTENING to setOf("listening", "start speaking", "start talking", "go ahead", "say something"),
             Activity.THINKING to setOf(
@@ -204,6 +205,8 @@ class ClaudeScreen(private val roots: List<UiNode> = emptyList()) {
             in END -> "End"
             "attach" -> "Attach"
             "microphone" -> "Microphone"
+            "claude's voice", "claude\u2019s voice" -> "Claude's voice"
+            "voice settings" -> "Voice settings"
             "dismiss" -> "Dismiss"
             "ask claude" -> "Ask Claude"
             "incognito chat" -> "Incognito chat"

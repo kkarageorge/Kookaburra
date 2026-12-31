@@ -305,6 +305,8 @@ class Talk(
         var described = false
         val reported = mutableSetOf<String>()
         val notes = VoiceNotes(now, log)
+        val turns = Turns(now)
+        var changes = 0
         while (true) {
             delay(TICK)
             val screen = phone.claudeScreen()
@@ -323,9 +325,11 @@ class Talk(
                 )
             }
 
-            val activity = if (screen.banner == null) screen.activity else null
+            // Claude's own word wins if a version ever shows one.
+            val turn = turns.look(screen)
+            val activity = if (screen.banner == null) screen.activity ?: turn else null
             if (activity != state.value.activity) {
-                if (reported.add("$activity")) log("Claude's screen says: ${activity ?: "nothing"}")
+                if (changes++ < 100) log("Turn: ${activity ?: "unknown"}")
                 _state.value = state.value.copy(activity = activity)
             }
             notes.look(screen)
