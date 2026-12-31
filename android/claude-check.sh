@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Called after emulator-check.sh. Starts, resumes and stops voice mode in a stand-in Claude app from the car menu,
+# the way Android Auto would, with the real accessibility helper switched on.
+set -u
+P=io.github.kkarageorge.kookaburra
+H=$P/personal.cartalk.HelperService
+log() { adb logcat -d -s KookaburraTest:I StandIn:I TalkToClaude:I KookaburraAudio:I AndroidRuntime:E; }
+fail() { echo "FAILED: $1"; log | tail -80; exit 1; }
+step() { adb logcat -c; adb shell am broadcast -a kookaburra.TEST --es do "$1" >/dev/null; }
+want() { for _ in $(seq 1 40); do log > claude-log.txt; grep -q "FATAL EXCEPTION" claude-log.txt && fail "app crashed"; grep -qE "$1" claude-log.txt && { echo "ok: $2"; return; }; sleep 0.5; done; fail "$2"; }
+never() { log | grep -qE "$1" && fail "$2"; echo "ok: $2"; }
+
+adb install -r android/test-claude/build/outputs/apk/debug/test-claude-debug.apk || exit 1
+adb shell wm dismiss-keyguard
+adb shell am force-stop $P; adb logcat -c
+adb shell am start -W -n $P/.MainActivity --ez claudeTest true >/dev/null
+want "CAR menu tab:claude \[claude:new\] \[claude:current\]" "Claude's buttons load without a sign-in or briefing"
+want "CAR menu root \[tab:claude\] \[tab:briefing\]" "the car menu has a Claude tab and a Briefing tab"
+
+step claude:new
+want "error=When parked, turn on the helper in Kookaburra" "with the helper off, the car says what to do"
+
+adb shell wm size 1248x1972; adb shell wm density 520
+step setup; sleep 4; adb exec-out screencap -p > claude-setup.png
+adb shell input swipe 600 1500 600 300 300; sleep 1; adb exec-out screencap -p > claude-setup2.png
+adb shell wm size reset; adb shell wm density reset; sleep 2
+
+adb logcat -c
+adb shell settings put secure enabled_accessibility_services $H; adb shell settings put secure accessibility_enabled 1
+want "Helper on" "the helper starts"
+adb shell input keyevent HOME; sleep 4
+step claude:new
+want "StandIn *: voice on" "one tap opens Claude and starts voice mode"
+want "CAR state=3 title=Talking to Claude" "the car shows the conversation"
+adb logcat -c; adb shell am start -n com.anthropic.claude/testclaude.StandIn --ez banner true >/dev/null
+want "StandIn *: resumed" "a paused Claude is resumed"
+step pause
+want "StandIn *: voice off" "pause leaves voice mode"
+want "CAR state=2 title=Talk to Claude" "the car shows it has stopped"
+sleep 3; never "StandIn *: (WRONG|voice on)" "no other button was pressed and Claude stayed closed"
+
+step pin; want "claude:project:chan_TestProject1" "a pinned project appears in the car"
+step claude:project:chan_TestProject1
+want "opened https://claude.ai/code/project/chan_TestProject1" "the project tile opens that project"
+want "CAR state=3 title=Test Project" "voice mode starts in the project"
+step all
+want "StandIn *: voice off" "asking for the briefing closes Claude first"
+want "KookaburraAudio: state 7" "then the briefing starts (here: asks for sign-in)"
+adb shell pidof $P >/dev/null || fail "app is not running any more"
+echo "Claude check passed"
+for f in claude-setup claude-setup2; do echo "PNG $f $(base64 -w0 $f.png)"; done

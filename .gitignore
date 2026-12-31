@@ -4,3 +4,4 @@ android/build/
 talk/android/.gradle/
 talk/android/app/build/
 talk/android/build/
+android/test-claude/build/

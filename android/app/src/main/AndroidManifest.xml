@@ -9,6 +9,9 @@
   <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
   <queries>
     <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
+    <!-- Claude voice mode in the car: see kotlin/personal/cartalk/README.md -->
+    <package android:name="com.anthropic.claude"/>
+    <package android:name="com.google.android.projection.gearhead"/>
   </queries>
   <application android:label="Kookaburra" android:icon="@mipmap/ic_launcher" android:allowBackup="false"
       android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
@@ -22,7 +25,18 @@
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
+      <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
     </activity>
+    <activity android:name="personal.cartalk.ClaudeSetup" android:exported="false" android:label="@string/claude_setup"
+        android:windowSoftInputMode="adjustResize"/>
+    <activity android:name="personal.cartalk.HandOffActivity" android:exported="false" android:excludeFromRecents="true"
+        android:launchMode="singleInstance" android:noHistory="false" android:taskAffinity="" android:theme="@style/ClaudeInvisible"/>
+    <!-- off until KK turns it on in Android's accessibility settings; works only on the Claude app -->
+    <service android:name="personal.cartalk.HelperService" android:exported="false" android:label="@string/claude_helper_name"
+        android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+      <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
+      <meta-data android:name="android.accessibilityservice" android:resource="@xml/claude_helper"/>
+    </service>
     <service android:name=".BriefingService" android:exported="true" android:foregroundServiceType="mediaPlayback">
       <intent-filter><action android:name="android.media.browse.MediaBrowserService"/></intent-filter>
     </service>

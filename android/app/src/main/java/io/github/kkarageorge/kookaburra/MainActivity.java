@@ -75,6 +75,8 @@ public class MainActivity extends Activity {
         try { if (!ok) throw new IllegalArgumentException(); startActivity(new Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
         catch (Exception e) { if (fallback != null && fallback.startsWith("https://")) try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(fallback))); } catch (Exception ignored) { } }
       }); }
+      // "Claude in the car" in the page's menu: only opens the setup screen, the page can't read or steer Claude
+      @JavascriptInterface public void claudeSetup() { runOnUiThread(() -> startActivity(new Intent(MainActivity.this, personal.cartalk.ClaudeSetup.class))); }
       @JavascriptInterface public long version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode(); } catch (Exception e) { return 0; } }
     }, "KookaburraAndroid");
     android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
@@ -142,6 +144,7 @@ public class MainActivity extends Activity {
    *  spoken briefing and the morning message from a bundled sample (no sign-in on the emulator) and posts the message. */
   private void selfTest() {
     if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return;
+    if (getIntent() != null && getIntent().getBooleanExtra("claudeTest", false)) { ClaudeTest.start(this); return; }
     if (getIntent() == null || !getIntent().getBooleanExtra("selfTest", false)) return;
     new Thread(() -> {
       try {

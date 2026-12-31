@@ -1,0 +1,62 @@
+package io.github.kkarageorge.kookaburra;
+
+import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.Bundle;
+import android.support.v4.media.MediaBrowserCompat;
+import android.support.v4.media.MediaMetadataCompat;
+import android.support.v4.media.session.MediaControllerCompat;
+import android.support.v4.media.session.PlaybackStateCompat;
+import android.util.Log;
+import java.util.List;
+
+/** Test copies only (MainActivity checks): plays the part of the car screen for the emulator check, which sends the steps
+ *  as broadcasts. It uses the car menu exactly as Android Auto does. */
+final class ClaudeTest {
+  static final String T = "KookaburraTest";
+  private static MediaBrowserCompat car;
+  private static MediaControllerCompat buttons;
+
+  static void start(Activity a) {
+    Context c = a.getApplicationContext();
+    if (car != null) return;
+    car = new MediaBrowserCompat(c, new ComponentName(c, BriefingService.class), new MediaBrowserCompat.ConnectionCallback() {
+      @Override public void onConnected() {
+        buttons = new MediaControllerCompat(c, car.getSessionToken());
+        buttons.registerCallback(new MediaControllerCompat.Callback() {
+          @Override public void onPlaybackStateChanged(PlaybackStateCompat s) {
+            MediaMetadataCompat m = buttons.getMetadata();
+            Log.i(T, "CAR state=" + s.getState() + " title=" + (m == null ? "" : m.getString(MediaMetadataCompat.METADATA_KEY_TITLE)) + " error=" + s.getErrorMessage());
+          }
+        });
+        for (String tab : new String[]{car.getRoot(), BriefingService.TAB_CLAUDE}) car.subscribe(tab, new MediaBrowserCompat.SubscriptionCallback() {
+          @Override public void onChildrenLoaded(String parent, List<MediaBrowserCompat.MediaItem> items) {
+            StringBuilder b = new StringBuilder();
+            for (MediaBrowserCompat.MediaItem i : items) b.append(" [").append(i.getMediaId()).append("]");
+            Log.i(T, "CAR menu " + parent + b);
+          }
+        });
+        Log.i(T, "CAR connected");
+      }
+    }, null);
+    c.registerReceiver(new BroadcastReceiver() {
+      @Override public void onReceive(Context x, Intent i) {
+        String d = String.valueOf(i.getStringExtra("do"));
+        Log.i(T, "STEP " + d);
+        MediaControllerCompat.TransportControls t = buttons.getTransportControls();
+        if (d.equals("play")) t.play();
+        else if (d.equals("pause")) t.pause();
+        else if (d.equals("setup")) a.startActivity(new Intent(a, personal.cartalk.ClaudeSetup.class));
+        else if (d.equals("pin")) {
+          c.getSharedPreferences("claude", 0).edit().putString("pinned", "chan_TestProject1 Test Project").commit();
+          BriefingService.claudePinsChanged();
+        } else t.playFromMediaId(d, new Bundle());
+      }
+    }, new IntentFilter("kookaburra.TEST"), Context.RECEIVER_EXPORTED);
+    car.connect();
+  }
+}
