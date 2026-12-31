@@ -210,9 +210,7 @@ public class BriefingService extends MediaBrowserServiceCompat {
   }
 
   /** The setup screen pinned or unpinned a project: redraw Claude's tab on a car screen that is already connected. */
-  public static void claudePinsChanged() { 
-    if (running != null) for (String t : new String[]{"root", TAB_CLAUDE, TAB_MORE}) running.notifyChildrenChanged(t);
-  }
+  public static void claudePinsChanged() { if (running != null) running.notifyChildrenChanged(TAB_CLAUDE); }
 
   private void startClaude(String id) {
     request++; afterClaude = null; waiting = held = false; session.setQueue(null);
