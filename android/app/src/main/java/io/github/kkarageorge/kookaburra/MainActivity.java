@@ -68,6 +68,13 @@ public class MainActivity extends Activity {
     // "Check for updates" at the bottom of the page's menu (KK, 30-Dec) also checks the app itself
     web.addJavascriptInterface(new Object() {
       @JavascriptInterface public void checkForUpdates() { runOnUiThread(() -> Updater.check(MainActivity.this, true, (st, v) -> toPage(st, v))); }
+      // a card link that opens another of KK's apps (e.g. Osprey, 31-Dec); if that app isn't installed, open the https fallback
+      @JavascriptInterface public void openApp(String uri, String fallback) { runOnUiThread(() -> {
+        Uri u = Uri.parse(uri == null ? "" : uri); String sc = u.getScheme() == null ? "" : u.getScheme().toLowerCase(java.util.Locale.ROOT);
+        boolean ok = sc.matches("[a-z][a-z0-9+.-]*") && !java.util.Arrays.asList("http", "javascript", "file", "content", "intent", "data").contains(sc);
+        try { if (!ok) throw new IllegalArgumentException(); startActivity(new Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        catch (Exception e) { if (fallback != null && fallback.startsWith("https://")) try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(fallback))); } catch (Exception ignored) { } }
+      }); }
       @JavascriptInterface public long version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode(); } catch (Exception e) { return 0; } }
     }, "KookaburraAndroid");
     android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
