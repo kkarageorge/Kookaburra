@@ -47,6 +47,14 @@ step all
 want "StandIn *: voice off" "asking for the briefing closes Claude first"
 want "KookaburraAudio: state 7" "then the briefing starts (here: asks for sign-in)"
 step pin; sleep 2; never "CAR menu tab:claude" "the same list of pins is used only once"
+
+step say; want "say 1/2" "the briefing reads one line and goes on to the next"
+adb shell am start -W -n $P/.MainActivity >/dev/null; adb shell wm size 1248x1972; adb shell wm density 520; sleep 3
+step voice; want "voices found [1-9]" "the briefing voice list opens"
+sleep 2; adb exec-out screencap -p > voice-list.png
+step usevoice; want "KookaburraAudio: voice " "a chosen voice is used"
+step say; want "say 1/2" "the briefing reads with the chosen voice"
+adb shell wm size reset; adb shell wm density reset
 adb shell pidof $P >/dev/null || fail "app is not running any more"
 echo "Claude check passed"
-for f in claude-setup claude-setup2; do echo "PNG $f $(base64 -w0 $f.png)"; done
+for f in claude-setup claude-setup2 voice-list; do echo "PNG $f $(base64 -w0 $f.png)"; done

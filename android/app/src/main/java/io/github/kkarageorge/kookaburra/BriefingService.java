@@ -97,17 +97,46 @@ public class BriefingService extends MediaBrowserServiceCompat {
     setState(PlaybackStateCompat.STATE_NONE, null);
     running = this;
     claude = new ClaudeTile(this, this::claudeChanged);
-    tts = new TextToSpeech(this, st -> {
-      ttsReady = st == TextToSpeech.SUCCESS;
-      if (!ttsReady) return;
-      tts.setLanguage(new java.util.Locale("en", "AU"));
+    newVoice(Voices.engine(this));
+  }
+
+  /** Starts the phone's speech app. If the one asked for can't speak English here, the phone's default takes over. */
+  private void newVoice(String engine) {
+    ttsReady = false;
+    if (tts != null) tts.shutdown();
+    TextToSpeech[] t = new TextToSpeech[1];
+    t[0] = tts = new TextToSpeech(this, st -> main.post(() -> {
+      if (t[0] != tts || running != this) return;
+      boolean ok = st == TextToSpeech.SUCCESS;
+      if ((!ok || !Voices.apply(this, tts)) && engine != null) { newVoice(null); return; }
+      if (!ok) { if (state == PlaybackStateCompat.STATE_PLAYING) speakFromStart(); return; }
+      ttsReady = true;
+      android.util.Log.i(TAG, "voice " + Voices.name(tts));
       tts.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
       tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
         @Override public void onStart(String id) { }
-        @Override public void onDone(String id) { main.post(() -> { if (state == PlaybackStateCompat.STATE_PLAYING && String.valueOf(pos).equals(id)) { pos++; speak(); } }); }
-        @Override public void onError(String id) { main.post(() -> { if (state == PlaybackStateCompat.STATE_PLAYING && String.valueOf(pos).equals(id)) { pos++; speak(); } }); }
+        @Override public void onDone(String id) { main.post(() -> { if (mine(id)) { pos++; speak(); } }); }
+        @Override public void onError(String id) { main.post(() -> {
+          if (!mine(id)) return;
+          // an online voice with no signal (a tunnel): say the same line again with an offline voice
+          if (!(Voices.online(tts) && Voices.offline(tts))) pos++;
+          speak();
+        }); }
+        private boolean mine(String id) { return t[0] == tts && state == PlaybackStateCompat.STATE_PLAYING && String.valueOf(pos).equals(id); }
       });
-    });
+      if (state == PlaybackStateCompat.STATE_PLAYING) speak(); // the voice was changed in the middle of the briefing
+    }), engine);
+  }
+
+  static void voiceChanged() { if (running != null) running.newVoice(Voices.engine(running)); }
+  static void quiet() { if (running != null && running.state == PlaybackStateCompat.STATE_PLAYING && !running.claudeShown) running.pause(); }
+
+  /** Test copies only: reads two made-up lines, because the emulator has no sign-in and so no briefing. */
+  static void sayTest() {
+    BriefingService s = running; if (s == null) return;
+    s.claudeShown = false; s.lines.clear(); s.sectionStart.clear(); s.sectionTitle.clear();
+    s.sectionStart.add(0); s.sectionTitle.add("Test"); s.lines.addAll(Arrays.asList("One.", "Two.")); s.pos = 0;
+    s.speakFromStart();
   }
 
   @Override public BrowserRoot onGetRoot(@NonNull String pkg, int uid, Bundle hints) {
@@ -245,6 +274,7 @@ public class BriefingService extends MediaBrowserServiceCompat {
     if (!takeFocus()) { setState(PlaybackStateCompat.STATE_PAUSED, null); return; }
     setState(PlaybackStateCompat.STATE_PLAYING, null);
     foreground(true);
+    if (Voices.chosen(this) != null) Voices.apply(this, tts); // back to an online voice if the last drive lost its signal
     speak();
   }
 
