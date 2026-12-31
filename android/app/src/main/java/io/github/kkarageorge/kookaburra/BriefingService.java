@@ -169,7 +169,7 @@ public class BriefingService extends MediaBrowserServiceCompat {
   @Override public void onLoadChildren(@NonNull String parent, @NonNull Result<List<MediaBrowserCompat.MediaItem>> result) {
     // the tabs and Claude's buttons need no signal, so they never wait for the briefing to load
     if (parent.equals("root")) {
-      result.sendResult(Arrays.asList(tab(TAB_CLAUDE, "Claude", R.drawable.claude_tab, 2), tab(TAB_BRIEFING, "Briefing", R.drawable.ic_stat_kookaburra, 1)));
+      result.sendResult(Arrays.asList(tab(TAB_CLAUDE, "Claude", R.drawable.claude_tab, 2), tab(TAB_BRIEFING, "Briefing", R.drawable.tab_kookaburra, 1)));
       return;
     }
     if (parent.equals(TAB_CLAUDE)) {
@@ -200,7 +200,7 @@ public class BriefingService extends MediaBrowserServiceCompat {
   /** @param style how its contents look in the car: 1 a list, 2 big tiles */
   private MediaBrowserCompat.MediaItem tab(String id, String title, int icon, int style) {
     Bundle x = new Bundle(); x.putInt("android.media.browse.CONTENT_STYLE_PLAYABLE_HINT", style);
-    return new MediaBrowserCompat.MediaItem(new MediaDescriptionCompat.Builder().setMediaId(id).setTitle(title).setIconBitmap(picture(icon, 96)).setExtras(x).build(),
+    return new MediaBrowserCompat.MediaItem(new MediaDescriptionCompat.Builder().setMediaId(id).setTitle(title).setIconBitmap(picture(icon, 192)).setExtras(x).build(),
         MediaBrowserCompat.MediaItem.FLAG_BROWSABLE);
   }
 
