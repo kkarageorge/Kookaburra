@@ -1,0 +1,8 @@
+plugins { id 'com.android.application' }
+// Stand-in for the Claude app on the emulator: same package name and button wording, no other function. Never published.
+android {
+  namespace 'testclaude'
+  compileSdk 35
+  defaultConfig { applicationId 'com.anthropic.claude'; minSdk 29; targetSdk 35; versionCode 1; versionName 'stand-in' }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

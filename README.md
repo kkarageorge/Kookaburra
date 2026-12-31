@@ -8,4 +8,6 @@ KK's daily briefing, as an installable web app: https://kkarageorge.github.io/Ko
 - Bump `CACHE` in `sw.js` on each change.
 - It lives in its own repo so it installs as its own app: under /Platypus/ the installed Platypus app claimed its links.
 
+`android/` is the Android app: the page, the briefing read aloud in the car, the morning message, and Claude voice mode from the car screen (see `android/app/src/main/kotlin/personal/cartalk/README.md`).
+
 `talk/` is a separate Android app that shares this repo (see its README). It does not use Kookaburra.

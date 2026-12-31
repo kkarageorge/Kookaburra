@@ -1,0 +1,15 @@
+# Claude voice mode from the car screen
+
+Starts voice mode in the official Claude app from Kookaburra's car menu. Copied from the open-source
+"Talk to Claude" (MIT, see LICENSE): https://github.com/offdarecord/talk-to-claude at commit 5737906, a fork of
+https://github.com/joshunrau/talk-to-claude. To take a later fix, compare with that commit.
+
+- Unchanged from there: `core/` (except one message that names this app), `AndroidAudio`, `AndroidCar`, `AndroidPhone`,
+  `HandOffActivity`, `HelperService`, `Report`, and the tests in `src/test`.
+- Ours: `ClaudeTile` (what `BriefingService` uses), `ClaudeApp`, `ClaudeSetup` (the setup screen).
+
+Rules
+- `HelperService` is an accessibility service. It must only ever read or press the Claude app
+  (`com.anthropic.claude`). The original app has no internet permission; Kookaburra does, so nothing in this package may
+  use the network, and the web page may only open the setup screen, never read or steer Claude.
+- It finds Claude's buttons by their English wording (`core/ClaudeScreen.kt`). A Claude update can break that.
