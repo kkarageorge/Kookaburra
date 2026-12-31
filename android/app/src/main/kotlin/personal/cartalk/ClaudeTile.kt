@@ -11,7 +11,7 @@ import personal.cartalk.core.Talk.Phase
 
 /** What Kookaburra's car menu needs to start, show and stop a Claude conversation. Main thread only. */
 class ClaudeTile(private val context: Context, private val changed: Runnable) {
-    class Item(@JvmField val id: String, @JvmField val title: String, @JvmField val subtitle: String, @JvmField val icon: Int)
+    class Item(@JvmField val id: String, @JvmField val title: String, @JvmField val icon: Int)
 
     private val talk = context.app.talk
     private val options = context.app.options
@@ -25,9 +25,9 @@ class ClaudeTile(private val context: Context, private val changed: Runnable) {
     fun release() = scope.cancel()
 
     fun items(): List<Item> = listOf(
-        Item(NEW, "Talk to Claude", "New chat", R.drawable.claude_talk),
-        Item(CURRENT, "Keep talking", "Last open chat", R.drawable.claude_continue),
-    ) + options.pinned.map { Item(PROJECT + it.id, it.name, "Pinned project", ClaudePins.icon(context, it)) }
+        Item(NEW, "Talk to Claude", R.drawable.claude_talk),
+        Item(CURRENT, "Keep talking", R.drawable.claude_continue),
+    ) + options.pinned.map { Item(PROJECT + it.id, it.name, ClaudePins.icon(context, it)) }
 
     private val phase get() = talk.state.value.phase
 
