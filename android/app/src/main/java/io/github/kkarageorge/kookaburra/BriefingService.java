@@ -41,7 +41,9 @@ import personal.cartalk.ClaudeTile;
 public class BriefingService extends MediaBrowserServiceCompat {
   static final String TAG = "KookaburraAudio";
   static final String ALL = "all";
-  static final String TAB_CLAUDE = "tab:claude", TAB_BRIEFING = "tab:briefing";
+  /** Rows that show without scrolling on a wide car screen with the map beside them. */
+  static final int ROWS = 4;
+  static final String TAB_CLAUDE = "tab:claude", TAB_MORE = "tab:claude-more", TAB_BRIEFING = "tab:briefing";
   static final String ANDROID_AUTO = "com.google.android.projection.gearhead";
   /** Who may browse and play: this app, Android Auto, the phone's own media controls, Bluetooth, Google Assistant. */
   static final Set<String> CALLERS = new HashSet<>(Arrays.asList(
@@ -162,19 +164,25 @@ public class BriefingService extends MediaBrowserServiceCompat {
     }
     Bundle style = new Bundle();
     style.putBoolean("android.media.browse.CONTENT_STYLE_SUPPORTED", true);
-    style.putInt("android.media.browse.CONTENT_STYLE_PLAYABLE_HINT", 1); // a list, except where a tab says otherwise
+    style.putInt("android.media.browse.CONTENT_STYLE_PLAYABLE_HINT", 1); // lists: Android Auto's picture tiles are so big that a second row never fits beside the map
     return new BrowserRoot("root", style);
   }
 
   @Override public void onLoadChildren(@NonNull String parent, @NonNull Result<List<MediaBrowserCompat.MediaItem>> result) {
     // the tabs and Claude's buttons need no signal, so they never wait for the briefing to load
     if (parent.equals("root")) {
-      result.sendResult(Arrays.asList(tab(TAB_CLAUDE, "Claude", R.drawable.claude_tab, 2), tab(TAB_BRIEFING, "Briefing", R.drawable.tab_kookaburra, 1)));
+      List<MediaBrowserCompat.MediaItem> tabs = new ArrayList<>();
+      tabs.add(tab(TAB_CLAUDE, "Claude", R.drawable.claude_tab));
+      if (claude.items().size() > ROWS) tabs.add(tab(TAB_MORE, "More", R.drawable.claude_more_tab));
+      tabs.add(tab(TAB_BRIEFING, "Briefing", R.drawable.tab_kookaburra));
+      result.sendResult(tabs);
       return;
     }
-    if (parent.equals(TAB_CLAUDE)) {
+    if (parent.equals(TAB_CLAUDE) || parent.equals(TAB_MORE)) {
       List<MediaBrowserCompat.MediaItem> items = new ArrayList<>();
-      for (ClaudeTile.Item i : claude.items()) items.add(item(i.id, i.title, null, picture(i.icon, 256))); // no second line: it would push the last row off the car's screen
+      List<ClaudeTile.Item> all = claude.items();
+      int split = Math.min(ROWS, all.size());
+      for (ClaudeTile.Item i : parent.equals(TAB_CLAUDE) ? all.subList(0, split) : all.subList(split, all.size())) items.add(item(i.id, i.title, null, picture(i.icon, 256))); // the title says it all
       result.sendResult(items);
       return;
     }
@@ -197,10 +205,8 @@ public class BriefingService extends MediaBrowserServiceCompat {
     });
   }
 
-  /** @param style how its contents look in the car: 1 a list, 2 big tiles */
-  private MediaBrowserCompat.MediaItem tab(String id, String title, int icon, int style) {
-    Bundle x = new Bundle(); x.putInt("android.media.browse.CONTENT_STYLE_PLAYABLE_HINT", style);
-    return new MediaBrowserCompat.MediaItem(new MediaDescriptionCompat.Builder().setMediaId(id).setTitle(title).setIconBitmap(picture(icon, 192)).setExtras(x).build(),
+  private MediaBrowserCompat.MediaItem tab(String id, String title, int icon) {
+    return new MediaBrowserCompat.MediaItem(new MediaDescriptionCompat.Builder().setMediaId(id).setTitle(title).setIconBitmap(picture(icon, 192)).build(),
         MediaBrowserCompat.MediaItem.FLAG_BROWSABLE);
   }
 
@@ -212,7 +218,9 @@ public class BriefingService extends MediaBrowserServiceCompat {
   }
 
   /** The setup screen pinned or unpinned a project: redraw Claude's tab on a car screen that is already connected. */
-  public static void claudePinsChanged() { if (running != null) running.notifyChildrenChanged(TAB_CLAUDE); }
+  public static void claudePinsChanged() { 
+    if (running != null) for (String t : new String[]{"root", TAB_CLAUDE, TAB_MORE}) running.notifyChildrenChanged(t);
+  }
 
   private void startClaude(String id) {
     request++; afterClaude = null; waiting = held = false; session.setQueue(null);

@@ -33,7 +33,7 @@ final class ClaudeTest {
             Log.i(T, "CAR state=" + s.getState() + " title=" + (m == null ? "" : m.getString(MediaMetadataCompat.METADATA_KEY_TITLE)) + " error=" + s.getErrorMessage() + " sub=" + (m == null ? "" : m.getString(MediaMetadataCompat.METADATA_KEY_ARTIST)));
           }
         });
-        for (String tab : new String[]{car.getRoot(), BriefingService.TAB_CLAUDE}) car.subscribe(tab, new MediaBrowserCompat.SubscriptionCallback() {
+        for (String tab : new String[]{car.getRoot(), BriefingService.TAB_CLAUDE, BriefingService.TAB_MORE}) car.subscribe(tab, new MediaBrowserCompat.SubscriptionCallback() {
           @Override public void onChildrenLoaded(String parent, List<MediaBrowserCompat.MediaItem> items) {
             StringBuilder b = new StringBuilder();
             for (MediaBrowserCompat.MediaItem i : items) b.append(" [").append(i.getMediaId()).append("]");
