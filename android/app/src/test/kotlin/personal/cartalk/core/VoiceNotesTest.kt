@@ -57,4 +57,10 @@ class VoiceNotesTest {
         assertSame(Activity.LISTENING, screen(text(state = "Listening")).activity)
         assertFalse(screen().voiceOpen)
     }
+
+    @Test fun `a word you say isn't written down, even if it is a control's name`() {
+        notes.look(screen(text("Stop"), text("Go ahead"), text("Yes, play")))
+        for (word in listOf("ahead", "play", "text \"stop")) assertFalse(word, lines.any { word in it })
+        assertTrue(lines.any { "label \"stop\"" in it })
+    }
 }

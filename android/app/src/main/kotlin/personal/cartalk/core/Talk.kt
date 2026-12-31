@@ -327,7 +327,9 @@ class Talk(
 
             // Claude's own word wins if a version ever shows one.
             val turn = turns.look(screen)
-            val activity = if (screen.banner == null) screen.activity ?: turn else null
+            val alive = chat.alive(screen)
+            val known = screen.banner == null && (alive || screen.voiceNodes.isNotEmpty())
+            val activity = if (known) screen.activity ?: turn else null
             if (activity != state.value.activity) {
                 if (changes++ < 100) log("Turn: ${activity ?: "unknown"}")
                 _state.value = state.value.copy(activity = activity)
@@ -335,7 +337,6 @@ class Talk(
             notes.look(screen)
             for (word in screen.unknownStatus) if (reported.size < 15 && reported.add(word)) log("Possible status: $word")
 
-            val alive = chat.alive(screen)
             chat.heard = chat.heard || alive
             val open = alive || screen.voiceOpen
             if (open) lastActive = now()
