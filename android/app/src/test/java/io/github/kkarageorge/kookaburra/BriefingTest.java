@@ -16,7 +16,7 @@ public class BriefingTest {
   static final String SCRIPT = "{'date':'2026-03-05','points':[{'id':'open','title':'Your day','ids':[],'say':'Pretty quiet one today.'},"
       + "{'id':'form','title':'The form','ids':['w1'],'say':'Someone is waiting on that form. Shall we get it done?'},{'id':'home','title':'Home','ids':['a1','a2'],'say':'Two small things at home.'}]}";
 
-  static JSONObject j(String s) { return new JSONObject(s.replace('\'', '"')); }
+  static JSONObject j(String s) { try { return new JSONObject(s.replace('\'', '"')); } catch (Exception e) { throw new AssertionError(e); } }
   static Briefing build(String done, String stats, String speech, int hour) {
     return Briefing.build(j(BRIEF), null, j(done), j(stats), speech == null ? null : j(speech), DAY, LocalTime.of(hour, 0));
   }
