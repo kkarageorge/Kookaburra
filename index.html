@@ -60,7 +60,7 @@ ul.rows{list-style:none;margin:0;padding:0}
 .tx{padding-top:9px;cursor:pointer}
 .tx b{display:block;font-size:16px;line-height:1.4;font-weight:400}
 .pr .tx b{font-weight:600}
-.thumb.sm{width:36px;height:50px;margin:0;flex:none}.dl li>div{flex:1;min-width:0}.sx:not(:empty){border-top:1px solid var(--div)}.thumb{width:44px;height:61px;object-fit:cover;border-radius:3px;margin-top:9px;background:var(--chip)}.facts{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin:6px 0 0;font-size:13px;color:var(--muted)}.facts div{display:flex;gap:6px}.facts dt{margin:0}.facts dd{margin:0;color:var(--fg)}.facts .st1 dt,.facts .st1 dd{font-weight:700;color:var(--fg)}.tx small{display:block;color:var(--muted);font-size:14px;line-height:1.45;margin-top:2px}
+.thumb.sm{width:36px;height:50px;margin:0;flex:none}.dl li>div{flex:1;min-width:0}.sx:not(:empty){border-top:1px solid var(--div)}.rw.nocb:has(>.thumb){grid-template-columns:52px minmax(0,1fr) 44px}.rw>.thumb{max-width:44px;justify-self:end}.thumb{width:44px;height:61px;object-fit:cover;border-radius:3px;margin-top:9px;background:var(--chip)}.facts{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin:6px 0 0;font-size:13px;color:var(--muted)}.facts div{display:flex;gap:6px}.facts dt{margin:0}.facts dd{margin:0;color:var(--fg)}.facts .st1 dt,.facts .st1 dd{font-weight:700;color:var(--fg)}.tx small{display:block;color:var(--muted);font-size:14px;line-height:1.45;margin-top:2px}
 .meta{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:4px;font-size:13px}
 .meta:empty{display:none}
 .tag{font-weight:600;border-radius:999px;padding:0 8px;background:var(--chip);color:var(--fg)}
@@ -425,7 +425,7 @@ function pmBuild(){pmDr.textContent='';
   if(document.getElementById('pl-acct')){const so=document.createElement('button');so.type='button';so.className='pm-it pm-so';so.textContent='Sign out';
    so.onclick=()=>{const x=document.getElementById('pl-acct');if(x)x.click()};u.append(so)}
   pmDr.append(u)}}
-const MINE='kookaburra-v27';
+const MINE='kookaburra-v28';
 const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
 const verLine=()=>{const v=appVer();return v?'App version '+v:HOSTED&&/\d+$/.test(MINE)?'Version '+MINE.match(/\d+$/)[0]:''};
 let updT=0;
@@ -449,7 +449,7 @@ carEl.addEventListener('scroll',()=>markTab(),{passive:true});
 addEventListener('resize',()=>drawTabs());
 /* swipe in from the left edge opens it; swipe left on it closes it */
 let pmSx=null,pmSy=0;
-addEventListener('touchstart',e=>{const t=e.touches[0];pmSx=((t.clientX<24&&!SWIPE.matches)||pmDr.classList.contains('open'))?t.clientX:null;pmSy=t.clientY},{passive:true});
+addEventListener('touchstart',e=>{const t=e.touches[0];pmSx=((t.clientX<24&&!SWIPE.matches)||(SWIPE.matches&&carEl&&carEl.scrollLeft<=4&&!pmDr.classList.contains('open'))||pmDr.classList.contains('open'))?t.clientX:null;pmSy=t.clientY},{passive:true});
 addEventListener('touchend',e=>{if(pmSx==null)return;const t=e.changedTouches[0],dx=t.clientX-pmSx,dy=Math.abs(t.clientY-pmSy);
  if(dy<60&&!pmBtn.hidden){if(!pmDr.classList.contains('open')&&dx>60)pmOpen();else if(pmDr.classList.contains('open')&&dx<-60)pmClose()}pmSx=null},{passive:true});
 
