@@ -41,9 +41,7 @@ import personal.cartalk.ClaudeTile;
 public class BriefingService extends MediaBrowserServiceCompat {
   static final String TAG = "KookaburraAudio";
   static final String ALL = "all";
-  /** Rows that show without scrolling on a wide car screen with the map beside them. */
-  static final int ROWS = 4;
-  static final String TAB_CLAUDE = "tab:claude", TAB_MORE = "tab:claude-more", TAB_BRIEFING = "tab:briefing";
+  static final String TAB_CLAUDE = "tab:claude", TAB_BRIEFING = "tab:briefing";
   static final String ANDROID_AUTO = "com.google.android.projection.gearhead";
   /** Who may browse and play: this app, Android Auto, the phone's own media controls, Bluetooth, Google Assistant. */
   static final Set<String> CALLERS = new HashSet<>(Arrays.asList(
@@ -171,18 +169,12 @@ public class BriefingService extends MediaBrowserServiceCompat {
   @Override public void onLoadChildren(@NonNull String parent, @NonNull Result<List<MediaBrowserCompat.MediaItem>> result) {
     // the tabs and Claude's buttons need no signal, so they never wait for the briefing to load
     if (parent.equals("root")) {
-      List<MediaBrowserCompat.MediaItem> tabs = new ArrayList<>();
-      tabs.add(tab(TAB_CLAUDE, "Claude", R.drawable.claude_tab));
-      if (claude.items().size() > ROWS) tabs.add(tab(TAB_MORE, "More", R.drawable.claude_more_tab));
-      tabs.add(tab(TAB_BRIEFING, "Briefing", R.drawable.tab_kookaburra));
-      result.sendResult(tabs);
+      result.sendResult(Arrays.asList(tab(TAB_CLAUDE, "Claude", R.drawable.claude_tab), tab(TAB_BRIEFING, "Briefing", R.drawable.tab_kookaburra)));
       return;
     }
-    if (parent.equals(TAB_CLAUDE) || parent.equals(TAB_MORE)) {
+    if (parent.equals(TAB_CLAUDE)) {
       List<MediaBrowserCompat.MediaItem> items = new ArrayList<>();
-      List<ClaudeTile.Item> all = claude.items();
-      int split = Math.min(ROWS, all.size());
-      for (ClaudeTile.Item i : parent.equals(TAB_CLAUDE) ? all.subList(0, split) : all.subList(split, all.size())) items.add(item(i.id, i.title, null, picture(i.icon, 256))); // the title says it all
+      for (ClaudeTile.Item i : claude.items()) items.add(item(i.id, i.title, null, picture(i.icon, 256))); // the title says it all
       result.sendResult(items);
       return;
     }
