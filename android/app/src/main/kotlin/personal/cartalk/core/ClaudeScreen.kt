@@ -12,6 +12,22 @@ class ClaudeScreen(private val roots: List<UiNode> = emptyList()) {
         roots.filter { root -> root.all().any { voiceControl(clean(it.label)) != null } }
     }
 
+    /**
+     * Where voice mode's status can be. Some versions name only the microphone and the stop button. That is enough for
+     * reading a status, but not for pressing anything.
+     */
+    private val statusWindows by lazy {
+        voiceWindows.ifEmpty {
+            roots.filter { root ->
+                val labels = root.visible().map { clean(it.label) }.toSet()
+                "microphone" in labels && labels.any { it in END }
+            }
+        }
+    }
+
+    /** Everything on voice mode's screen, for [VoiceNotes]. Never write these down as they are. */
+    val voiceNodes: List<UiNode> by lazy { statusWindows.flatMap { it.visible() } }
+
     /** Claude isn't on the phone's screen. */
     val isEmpty get() = all.isEmpty()
 
@@ -87,14 +103,14 @@ class ClaudeScreen(private val roots: List<UiNode> = emptyList()) {
      * The lowest one wins, because an older reply higher up can carry the same word.
      */
     val activity: Activity? by lazy {
-        voiceWindows.asSequence().flatMap { it.visible() }
-            .mapNotNull { node -> (activityOf(node.text) ?: activityOf(node.label))?.let { node.centerY to it } }
+        voiceNodes.asSequence()
+            .mapNotNull { node -> listOf(node.text, node.label, node.state).firstNotNullOfOrNull(::activityOf)?.let { node.centerY to it } }
             .maxByOrNull { it.first }?.second
     }
 
     /** Single words such as "Pondering…" that look like a status we don't know yet. For the report. */
     val unknownStatus: Set<String> by lazy {
-        voiceWindows.asSequence().flatMap { it.visible() }.flatMap { sequenceOf(it.text, it.label) }
+        voiceNodes.asSequence().flatMap { sequenceOf(it.text, it.label, it.state) }
             .filter { activityOf(it) == null }.map(::status).filter { STATUS_WORD.matches(it) }.toSet()
     }
 

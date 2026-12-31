@@ -103,6 +103,11 @@ class HelperService : AccessibilityService() {
                 top = at.top,
                 right = at.right,
                 bottom = at.bottom,
+                role = node.className?.toString().orEmpty().let {
+                    if (it.startsWith("android.")) it.substringAfterLast('.') else ""
+                },
+                state = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) node.stateDescription?.toString().orEmpty() else "",
+                selected = node.isSelected || node.isChecked,
                 source = node,
             )
             left--

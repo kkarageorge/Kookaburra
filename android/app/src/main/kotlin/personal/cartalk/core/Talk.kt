@@ -304,6 +304,7 @@ class Talk(
         var onScreen = true
         var described = false
         val reported = mutableSetOf<String>()
+        val notes = VoiceNotes(now, log)
         while (true) {
             delay(TICK)
             val screen = phone.claudeScreen()
@@ -327,6 +328,7 @@ class Talk(
                 if (reported.add("$activity")) log("Claude's screen says: ${activity ?: "nothing"}")
                 _state.value = state.value.copy(activity = activity)
             }
+            notes.look(screen)
             for (word in screen.unknownStatus) if (reported.size < 15 && reported.add(word)) log("Possible status: $word")
 
             val alive = chat.alive(screen)
