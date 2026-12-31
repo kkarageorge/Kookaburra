@@ -49,9 +49,6 @@ jobs:
   emulator-check:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix: { api: [35, 36] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -66,13 +63,21 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      # KK's phone is on Android 17 (One UI 9), so that is the one that has to work
+      - name: Find the Android 17 emulator
+        run: |
+          SM=$(ls $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager | tail -1)
+          $SM --list 2>/dev/null | grep -oE 'system-images;android-37[^ ]*;x86_64' | sort -u | tee /tmp/images
+          IMG=$(grep -E ';google_apis;' /tmp/images | tail -1); IMG=${IMG:-$(grep -E ';google_apis' /tmp/images | tail -1)}
+          [ -n "$IMG" ] || { echo "No Android 17 emulator found"; exit 1; }
+          echo "Using $IMG"; IFS=';' read -r _ A T _ <<< "$IMG"; echo "EMU_API=${A#android-}" >> $GITHUB_ENV; echo "EMU_TARGET=$T" >> $GITHUB_ENV
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ matrix.api }}
-          target: google_apis
+          api-level: ${{ env.EMU_API }}
+          target: ${{ env.EMU_TARGET }}
           arch: x86_64
           disable-animations: true
           script: bash talk/android/check.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "emulator-log-${{ matrix.api }}", path: "talk-*.*", if-no-files-found: ignore }
+        with: { name: "emulator-log", path: "talk-*.*", if-no-files-found: ignore }
