@@ -86,8 +86,7 @@ public class BriefingService extends MediaBrowserServiceCompat {
           return;
         }
         // carry on after a pause; a finished briefing, or one from another day, is loaded fresh
-        boolean old = brief != null && !java.time.LocalDate.now(Briefing.PERTH).equals(briefDay);
-        if (state == PlaybackStateCompat.STATE_PAUSED && !points.isEmpty() && !old) resume(); else startFrom(ALL);
+        if (state == PlaybackStateCompat.STATE_PAUSED && !points.isEmpty() && !old()) resume(); else startFrom(ALL);
       }
       @Override public void onPlayFromMediaId(String id, Bundle extras) { startFrom(id); }
       @Override public void onPlayFromSearch(String query, Bundle extras) { // "Hey Google, play Kookaburra", or "play Claude on Kookaburra"
@@ -326,13 +325,24 @@ public class BriefingService extends MediaBrowserServiceCompat {
 
   private void jump(int dir) {
     if (points.isEmpty()) return;
+    if (state == PlaybackStateCompat.STATE_STOPPED) { // finished: back to the last point, or on to the first again
+      if (old()) { startFrom(ALL); return; }
+      pos = dir < 0 ? points.size() - 1 : 0;
+      speakFromStart();
+      return;
+    }
     boolean playing = state == PlaybackStateCompat.STATE_PLAYING;
     boolean again = dir < 0 && playing && android.os.SystemClock.elapsedRealtime() - saidAt > 4000; // like a music track
     int to = again ? pos : Math.max(0, pos + dir);
     if (to >= points.size()) { stopAll(); return; }
     pos = to;
-    if (playing) { tts.stop(); speak(); } else { meta(); setState(state, null); }
+    if (playing) { tts.stop(); speak(); }
+    else if (state == PlaybackStateCompat.STATE_PAUSED && !held) { if (old()) startFrom(ALL); else speakFromStart(); }
+    else { meta(); setState(state, null); } // still loading, or waiting for a spoken direction to finish
   }
+
+  /** The briefing in hand is from another day. */
+  private boolean old() { return brief != null && !java.time.LocalDate.now(Briefing.PERTH).equals(briefDay); }
 
   private boolean takeFocus() {
     if (focus == null) focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
