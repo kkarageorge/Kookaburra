@@ -10,6 +10,11 @@ class UiNode(
     val top: Int = 0,
     val right: Int = 0,
     val bottom: Int = 0,
+    /** What Android calls this kind of element, such as "Button". */
+    val role: String = "",
+    /** What the app says about its condition, such as "On". */
+    val state: String = "",
+    val selected: Boolean = false,
     /** The Android element this was copied from. */
     val source: Any? = null,
 ) {

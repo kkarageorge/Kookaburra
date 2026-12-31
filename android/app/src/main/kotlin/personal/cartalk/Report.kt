@@ -7,7 +7,7 @@ import java.util.Locale
 
 /** A short log kept in memory only. It leaves the phone only if you press "Share report". */
 object Report {
-    private const val MAX = 250
+    private const val MAX = 700
     private val lines = ArrayDeque<String>()
 
     @Synchronized
