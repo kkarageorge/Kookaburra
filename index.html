@@ -122,6 +122,7 @@ ul.rows{list-style:none;margin:0;padding:0}
 @media(max-width:480px){.st b{font-size:20px}.st>div{padding:8px}.st.n4{--n:2!important}}
 .r.grp .rw{display:block;padding:0}.r.grp h3{margin:0;font:inherit;color:inherit}.r.grp+.r{border-top:0}
 .st u{display:block;text-decoration:none}.st u svg{display:block;width:100%;height:30px;margin-top:4px}.st u polyline{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}.st u circle{fill:var(--accent)}
+.hl1.late{color:var(--bad)}
 .ovn{margin:0;padding:8px 12px 10px;font-size:14px;color:var(--muted);border-top:1px solid var(--div)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 footer{font-size:13px;color:var(--hint);padding:14px 2px 0;line-height:1.45}
@@ -333,6 +334,8 @@ function drawLists(){
 function spark(a){const v=arr(a).map(Number).filter(x=>isFinite(x)).slice(-60);if(v.length<2)return'';const lo=Math.min(...v),hi=Math.max(...v),r=hi-lo||1,W=100,H=30,p=3;
  const pts=v.map((x,i)=>[(i/(v.length-1))*W,H-p-((x-lo)/r)*(H-2*p)]);const L=pts[pts.length-1];
  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')}"/></svg>`}
+function lateLine(v){const t=new Date(v.checkedAt);let w='';try{w=(localDay(t)===TODAY?'':t.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})+', ')+t.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'}).toUpperCase()}catch(e){}
+ return (str(v.staleText)||'Not checked since')+(w?' '+w:'')+(arr(v.lines).length||arr(v.items).length?'. The figures below may be out of date.':'.')}
 function drawSide(){
  const box=$('side'),want=new Set(stats.map(s=>s.id));
  for(const s of [...box.children])if(!want.has(s.dataset.key))s.remove();
@@ -340,7 +343,7 @@ function drawSide(){
   if(!sec){sec=document.createElement('section');sec.className='panel';sec.dataset.key=id;sec.id='p-'+id;sec.innerHTML='<div class="sh"></div><ul class="rows"></ul><p class="ovn" hidden></p>'}
   const lines=arr(v.lines).filter(l=>l&&l.label!=null).slice(0,6),n=lines.length;
   const cols=n===4?4:n>=3?3:Math.max(n,1);
-  const head=`<div class="ph"><h2>${esc(v.title||id)}</h2><span class="as">${esc(asOf(v))}</span></div>${v.headline?`<p class="hl1">${esc(v.headline)}</p>`:''}${n?`<div class="st${n===4?' n4':''}" style="--n:${cols}">${lines.map(l=>{const ch=change(l)||'<em></em>';return `<div><span>${esc(l.label)}</span><b>${esc(fmtVal(l.value))}</b>${ch.includes('<i>')?ch:ch+'<i></i>'}<u>${spark(l.spark)}</u></div>`}).join('')}</div>`:''}`;
+  const head=`<div class="ph"><h2>${esc(v.title||id)}</h2><span class="as">${esc(asOf(v))}</span></div>${overdue(v)?`<p class="hl1 late">${esc(lateLine(v))}</p>`:v.headline?`<p class="hl1">${esc(v.headline)}</p>`:''}${n?`<div class="st${n===4?' n4':''}" style="--n:${cols}">${lines.map(l=>{const ch=change(l)||'<em></em>';return `<div><span>${esc(l.label)}</span><b>${esc(fmtVal(l.value))}</b>${ch.includes('<i>')?ch:ch+'<i></i>'}<u>${spark(l.spark)}</u></div>`}).join('')}</div>`:''}`;
   const sh=sec.firstElementChild;if(sh._h!==head){sh.innerHTML=head;sh._h=head}
   const ul=sec.children[1];
   const okL=u=>/^https:\/\//.test(u||''),rows=[];let lastG='';
@@ -394,7 +397,7 @@ function pmBuild(){pmDr.textContent='';
   if(document.getElementById('pl-acct')){const so=document.createElement('button');so.type='button';so.className='pm-it pm-so';so.textContent='Sign out';
    so.onclick=()=>{const x=document.getElementById('pl-acct');if(x)x.click()};u.append(so)}
   pmDr.append(u)}}
-const MINE='kookaburra-v13';
+const MINE='kookaburra-v14';
 const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
 const verLine=()=>{const v=appVer();return v?'App version '+v:HOSTED&&/\d+$/.test(MINE)?'Version '+MINE.match(/\d+$/)[0]:''};
 let updT=0;
@@ -491,6 +494,7 @@ window.claude?.hot?.ready?.(d=>{if(d&&d.openKey){openKey=d.openKey;draw();if(ask
 const recheck=()=>{try{room&&room.canSendToClaudeSession&&room.canSendToClaudeSession().then(v=>{can=v}).catch(()=>{can='unsupported'})}catch(e){}};
 const withClaude=(fn,tries=0)=>{if(window.claude&&typeof window.claude.use==='function')return fn(window.claude);if(tries<60)setTimeout(()=>withClaude(fn,tries+1),500);else fn(null)};
 const lt=setTimeout(()=>{if(!db)setAlert('db','Your ticks are still loading.')},10000);
+const overdue=v=>{if(!v||!v.checkedAt||!(Number(v.maxAgeHours)>0))return false;const t=new Date(v.checkedAt);return !isNaN(t)&&(Date.now()-t)>Number(v.maxAgeHours)*36e5};
 const fresh=v=>{if(!v||!v.date)return false;const age=(new Date(D.date)-new Date(v.date))/864e5;return age<=1&&age>=-1};
 withClaude(c=>{
  if(!c){clearTimeout(lt);reveal();setAlert('db','Ticks can\'t be saved on this screen.');return}
@@ -501,7 +505,7 @@ withClaude(c=>{
   db.collection(C('done')).onSnapshot(s=>{clearTimeout(lt);setAlert('db','');const n={},k={};s.docs.forEach(d=>{const v=d.data();if(v&&v.done)n[d.id]=v;else if(v&&(v.dismissed||v.snooze))k[d.id]=v});done=n;skip=k;draw();arrived('done')},()=>{clearTimeout(lt);arrived('done');setAlert('db','Your saved ticks couldn\'t load.')});
   db.collection(C('inbox')).onSnapshot(s=>{const n={};s.docs.map(d=>d.data()).filter(v=>v&&v.date===D.date).sort((p,q)=>p.at<q.at?-1:1).forEach(v=>{n[v.item_id]=v.status==='done'?'Claude: '+(v.reply||'done'):v.status==='seen'?'Claude has it':'Sent to Claude'});sent=n;setAlert('inbox','');draw()},()=>setAlert('inbox','Claude\'s replies to your notes couldn\'t load.'));
   db.collection(C('priorities')).onSnapshot(s=>{const d=s.docs.find(x=>x.id==='today'),v=d&&d.data();const its=v&&fresh(v)?arr(v.items).filter(x=>x&&x.itemId&&x.t).map(x=>({...x,itemId:String(x.itemId),t:String(x.t)})):[];prio=its.length?{asof:str(v.asof),date:str(v.date),items:its}:null;setAlert('prio','');saveCache();draw();arrived('priorities')},()=>{arrived('priorities');setAlert('prio','Top priorities couldn\'t load.')});
-  db.collection(C('stats')).onSnapshot(s=>{const order={petrelis:1,lor:2,numbat:3,adrev:4,tcg:5};stats=s.docs.map(d=>({id:d.id,v:d.data()})).filter(({v})=>fresh(v)&&(arr(v.lines).length||arr(v.items).length)).sort((p,q)=>(order[p.id]||9)-(order[q.id]||9));setAlert('stats','');saveCache();draw();arrived('stats')},()=>{arrived('stats');setAlert('stats','Project updates couldn\'t load.')});
+  db.collection(C('stats')).onSnapshot(s=>{const order={petrelis:1,lor:2,numbat:3,adrev:4,tcg:5};stats=s.docs.map(d=>({id:d.id,v:d.data()})).filter(({v})=>overdue(v)||(fresh(v)&&(arr(v.lines).length||arr(v.items).length))).sort((p,q)=>(order[p.id]||9)-(order[q.id]||9));setAlert('stats','');saveCache();draw();arrived('stats')},()=>{arrived('stats');setAlert('stats','Project updates couldn\'t load.')});
  }).catch(()=>{clearTimeout(lt);reveal();setAlert('db','Your saved ticks couldn\'t load.')});
  c.use('room').then(r=>{room=r;if(r)recheck()}).catch(()=>{});
 });
