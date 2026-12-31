@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="claude_helper_name">Kookaburra: Claude in the car</string>
-  <string name="claude_helper_description">Starts voice mode in the Claude app and presses "Tap to resume" while you drive. It reads and presses only the Claude app, saves nothing it reads and sends nothing anywhere.</string>
+  <string name="claude_helper_description">Starts voice mode in the Claude app and presses "Tap to resume" while you drive. For the briefing it also writes your briefing in a new chat and sends it. It works only in the Claude app, saves nothing it reads and sends nothing anywhere.</string>
   <string name="claude_setup">Claude in the Car</string>
   <style name="ClaudeInvisible" parent="@android:style/Theme.Translucent.NoTitleBar">
     <item name="android:windowAnimationStyle">@null</item>

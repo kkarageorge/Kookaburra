@@ -35,6 +35,8 @@ class Talk(
         val project: Project? = null,
         /** What Claude's screen says it is doing, or null if it doesn't say. */
         val activity: Activity? = null,
+        /** It started by giving Claude the briefing. */
+        val briefing: Boolean = false,
     ) {
         val busy get() = phase == Phase.STARTING || phase == Phase.TALKING
     }
@@ -74,7 +76,7 @@ class Talk(
     }
 
     /** What is known about one conversation. */
-    private inner class Chat(val fresh: Boolean, val project: Project?) {
+    private inner class Chat(val fresh: Boolean, val project: Project?, val message: String?) {
         val startedAt = now()
 
         /** When Claude was opened, or null while that is still going on. */
@@ -88,6 +90,10 @@ class Talk(
 
         /** "New session" was pressed on the project's page, so an empty chat is one in that project. */
         var sessionAsked = false
+
+        /** [message] was sent, or there is none. Voice mode starts after Claude has answered it. */
+        var sent = message == null
+        var sendPressed = false
 
         /** Claude has been heard, so from then on silence means it's gone. */
         var heard = false
@@ -121,6 +127,7 @@ class Talk(
                 if (page != null) projectFound = true
                 page ?: if (sessionAsked) screen.emptyChat else null
             }
+            message != null -> if (sent) screen.answered else null
             fresh -> screen.newChat
             else -> screen
         }
@@ -128,11 +135,11 @@ class Talk(
 
     // ---- what the car, the phone's screen and the helper ask for ----
 
-    /** Starts a conversation in a new chat, in [project] if there is one, or in the chat that was open last. */
-    fun start(fresh: Boolean, project: Project? = null) {
+    /** Sends [message] in a new chat if there is one, then starts a conversation. In a new chat, in [project] if there is one, or in the chat that was open last. */
+    fun start(fresh: Boolean, project: Project? = null, message: String? = null) {
         if (busy) return
         // The project's name stays out of the log, which can be shared.
-        log("Start, " + if (project != null) "pinned project" else if (fresh) "new chat" else "current chat")
+        log("Start, " + if (project != null) "pinned project" else if (message != null) "briefing" else if (fresh) "new chat" else "current chat")
         val trouble = when {
             !phone.claudeInstalled -> "The Claude app isn't installed"
             !phone.helperOn -> "When parked, turn on the helper in Kookaburra"
@@ -141,7 +148,7 @@ class Talk(
         }
         if (trouble != null) return problem(trouble)
 
-        val chat = Chat(fresh || project != null, project).also { this.chat = it }
+        val chat = Chat(fresh || project != null, project, message).also { this.chat = it }
         stopped = false
         touchedBanner = false
         policy.reset(now())
@@ -221,7 +228,12 @@ class Talk(
         var sessionAttempts = 0
         var nextSessionAttempt = chat.startedAt
         var nextAttempt = chat.startedAt
-        val giveUpAfter = if (chat.project != null) GIVE_UP_ON_PROJECT_AFTER else GIVE_UP_AFTER
+        var nextSend = chat.startedAt
+        val giveUpAfter = when {
+            chat.message != null -> GIVE_UP_ON_MESSAGE_AFTER
+            chat.project != null -> GIVE_UP_ON_PROJECT_AFTER
+            else -> GIVE_UP_AFTER
+        }
         while (true) {
             delay(TICK)
             if (chat.disconnected()) {
@@ -246,10 +258,20 @@ class Talk(
                 if (chat.project != null) log("Project's page was seen: ${chat.projectFound}")
                 if (chat.voice.pending) close("Stopping Claude", "Couldn't confirm voice mode")
                 else if (chat.project != null && !chat.projectFound) problem(NO_PROJECT)
+                else if (!chat.sent) problem("Couldn't give Claude the briefing. The Briefing tab can read it")
                 else problem("Claude opened, but voice mode didn't start")
                 return false
             }
             if (openFor == null || openFor <= LET_CHAT_LOAD || chat.voice == Voice.ASSISTANT || screen.voiceOpen) continue
+            if (!chat.sent) {
+                if (now() < nextSend) continue
+                if (chat.disconnected(refresh = true)) {
+                    carLeft()
+                    return false
+                }
+                if (handMessage(chat, screen)) nextSend = now() + RETRY_VOICE_AFTER
+                continue
+            }
             val target = chat.target(screen) ?: continue
 
             // Android can accept a click that Claude ignores. Retry only while the requested composer
@@ -260,7 +282,7 @@ class Talk(
                 chat.project?.threaded == false && sessionAttempts < 3 && now() >= nextSessionAttempt
             val newSession = if (mayAskSession && target.voiceButton == null) target.newSessionButton else null
             // The assistant would start outside the project.
-            val tryAssistant = chat.project == null && chat.voice == Voice.NONE && age >= TRY_ASSISTANT_AFTER &&
+            val tryAssistant = chat.project == null && chat.message == null && chat.voice == Voice.NONE && age >= TRY_ASSISTANT_AFTER &&
                 phone.claudeIsAssistant
             if (button == null && newSession == null && !tryAssistant) continue
             if (chat.disconnected(refresh = true)) {
@@ -295,6 +317,26 @@ class Talk(
                 }
             }
         }
+    }
+
+    /** One step towards sending the message. True if it pressed Send, which then needs a moment. Never logs the text. */
+    private fun handMessage(chat: Chat, screen: ClaudeScreen): Boolean {
+        val message = chat.message ?: return false
+        val draft = screen.drafted(message)
+        when {
+            draft != null -> {
+                if (!phone.press(draft.sendButton ?: return false)) return false
+                log("Pressed Send")
+                chat.sendPressed = true
+                return true
+            }
+            chat.sendPressed -> if (!screen.isEmpty) {
+                log("The briefing was sent")
+                chat.sent = true
+            }
+            else -> screen.newChat?.composer?.let { log("Wrote the briefing: ${phone.type(it, message)}") }
+        }
+        return false
     }
 
     /** A hang-up always ends this session, even when it happens shortly after launch. */
@@ -543,7 +585,7 @@ class Talk(
     }
 
     private fun set(phase: Phase, detail: String = "") {
-        _state.value = State(phase, detail, fresh = chat?.fresh ?: true, project = chat?.project)
+        _state.value = State(phase, detail, fresh = chat?.fresh ?: true, project = chat?.project, briefing = chat?.message != null)
         audio.claudeIsOn(phase == Phase.TALKING)
     }
 
@@ -559,6 +601,9 @@ class Talk(
 
         /** Longer, because there can be two pages to load. */
         const val GIVE_UP_ON_PROJECT_AFTER = 24000L
+
+        /** Longer still: Claude has to answer the message before voice mode starts. */
+        const val GIVE_UP_ON_MESSAGE_AFTER = 45000L
         const val CLOSE_TIMEOUT = 11000L
 
         /** Claude may still show the previous chat for a moment. Don't press the voice button in that one. */

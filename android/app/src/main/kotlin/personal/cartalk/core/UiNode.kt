@@ -10,6 +10,8 @@ class UiNode(
     val top: Int = 0,
     val right: Int = 0,
     val bottom: Int = 0,
+    /** A box to write in. */
+    val editable: Boolean = false,
     /** The Android element this was copied from. */
     val source: Any? = null,
 ) {
