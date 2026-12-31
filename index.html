@@ -121,7 +121,8 @@ ul.rows{list-style:none;margin:0;padding:0}
 .st em.good{color:var(--good)}.st em.bad{color:var(--bad)}
 @media(max-width:480px){.st b{font-size:20px}.st>div{padding:8px}.st.n4{--n:2!important}}
 .r.grp .rw{display:block;padding:0}.r.grp h3{margin:0;font:inherit;color:inherit}.r.grp+.r{border-top:0}
-.ssec{margin:0;font-size:13px;font-weight:600;color:var(--muted);background:var(--band);padding:6px 12px;border-top:1px solid var(--div);border-bottom:1px solid var(--div)}.ph+.ssec{border-top:0}
+.ssec{margin:0;font-size:13px;font-weight:600;color:var(--muted);background:var(--band);padding:6px 12px;border-top:1px solid var(--div);border-bottom:1px solid var(--div)}.ph+.ssec,#t-sub>.ssec,#today>.ph+#t-sub[hidden]+#c-sub>.ssec{border-top:0}
+@media (max-width:600px){#side .ph h2{display:none}#side .ph{justify-content:flex-end}#today>.ph{display:none}#today #t-sub>.ssec,#today #c-sub>.ssec{border-top:0}#today #t-sub:not([hidden])+#c-sub>.ssec{border-top:1px solid var(--div)}}
 .st u{display:block;text-decoration:none}.st u svg{display:block;width:100%;height:30px;margin-top:4px}.st u polyline{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}.st u circle{fill:var(--accent)}
 .hl1.late{color:var(--bad)}
 .st>div.tap{cursor:pointer;min-height:40px}.st>div.tap b{color:var(--accent);text-decoration:underline;text-underline-offset:3px}.st>div.tap.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.st>div.tap:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -194,8 +195,7 @@ main section.panel,#side{position:relative;flex:0 0 100%;box-sizing:border-box;s
   </section>
  </div>
  <div class="c2">
-  <section class="panel" id="today" hidden><div class="ph"><h2>Today</h2></div><div class="strip" id="day" aria-hidden="true"></div><div id="agenda"></div><p class="note" id="anote" hidden></p></section>
-  <section class="panel" id="coming" hidden><div class="ph"><h2>Coming up</h2></div><div id="week"></div></section>
+  <section class="panel" id="today" hidden><div class="ph"><h2>Agenda</h2></div><div id="t-sub" hidden><h3 class="ssec">Today</h3><div class="strip" id="day" aria-hidden="true"></div><div id="agenda"></div><p class="note" id="anote" hidden></p></div><div id="c-sub" hidden><h3 class="ssec">Coming up</h3><div id="week"></div></div></section>
   <div class="stack" id="side"></div>
  </div>
 </main>
@@ -253,8 +253,8 @@ safe('header',()=>{
  $('foot').textContent=str(D.sources);
 });
 safe('today',()=>{
- $('today').hidden=true;$('day').hidden=false;$('anote').hidden=true;$('day').innerHTML='';$('agenda').innerHTML='';
- if(!D.agenda.length){const n=str(D.agendaNote);if(n&&!/\b(free|clear|nothing|no (events|meetings|plans))\b/i.test(n)){$('anote').textContent=n;$('anote').hidden=false;$('day').hidden=true;$('today').hidden=false}return}
+ $('t-sub').hidden=true;$('day').hidden=false;$('anote').hidden=true;$('day').innerHTML='';$('agenda').innerHTML='';
+ if(!D.agenda.length){const n=str(D.agendaNote);if(n&&!/\b(free|clear|nothing|no (events|meetings|plans))\b/i.test(n)){$('anote').textContent=n;$('anote').hidden=false;$('day').hidden=true;$('t-sub').hidden=false}return}
  let a=Number(D.dayStart),b=Number(D.dayEnd);if(!(a>=0&&a<24))a=7;if(!(b>a&&b<=24))b=21;
  for(const e of D.agenda){a=Math.min(a,Math.floor(hm(e.start)));b=Math.max(b,Math.ceil(e.end?hm(e.end):hm(e.start)+.5))}
  b=Math.min(b,24);const pc=x=>((Math.min(Math.max(x,a),b)-a)/(b-a)*100).toFixed(2)+'%';
@@ -268,13 +268,13 @@ safe('today',()=>{
  $('day').innerHTML=h;
  $('agenda').innerHTML=D.agenda.map(e=>`<div class="ev"><time>${fmtT(e.start)}</time><div><b>${esc(e.title)}</b><small>${e.end?fmtT(e.start)+' to '+fmtT(e.end):''}${e.end&&e.where?' · ':''}${esc(e.where)}</small></div></div>`).join('');
  const n2=str(D.agendaNote);if(n2){$('anote').textContent=n2;$('anote').hidden=false}
- $('today').hidden=false;
+ $('t-sub').hidden=false;
 });
 safe('coming up',()=>{
- $('coming').hidden=true;
+ $('c-sub').hidden=true;$('today').hidden=$('t-sub').hidden;
  if(!D.week.length)return;
  $('week').innerHTML=D.week.map(e=>`<div class="ev${e.hl?' hl':''}"><time>${esc(e.day)}</time><div><b>${esc(e.title)}</b>${e.time||e.where?`<small>${esc([e.time,e.where].filter(Boolean).join(' · '))}</small>`:''}</div></div>`).join('');
- $('coming').hidden=false;
+ $('c-sub').hidden=false;$('today').hidden=false;
 });
  try{const c=JSON.parse(localStorage.getItem(CK)||'null');if(c&&c.date===D.date&&!prio&&!stats.length){prio=c.prio||null;stats=arr(c.stats)}}catch(e){}
 }
@@ -344,7 +344,7 @@ function lateLine(v){const t=new Date(v.checkedAt);let w='';try{w=(localDay(t)==
 const appOk=u=>{const m=/^([a-z][a-z0-9+.-]*):/i.exec(u||'');return !!m&&!['http','https','javascript','file','content','intent','data','vbscript','blob'].includes(m[1].toLowerCase())};
 document.addEventListener('click',ev=>{const a=ev.target.closest('a[data-app]');if(!a)return;const B=window.KookaburraAndroid;if(B&&typeof B.openApp==='function'){ev.preventDefault();B.openApp(a.dataset.app,a.href)}},true);
 const openTile={};
-function tileBlocks(id,lines){if(!lines.length)return'';const groups=[];lines.forEach((l,li)=>{const s=str(l.section);const g=groups[groups.length-1];if(g&&g.s===s)g.items.push([l,li]);else groups.push({s,items:[[l,li]]})});
+function tileBlocks(id,lines){if(!lines.length)return'';const groups=[];lines.forEach((l,li)=>{const s=str(l.section)||(lines.some(x=>str(x.section))?'':'Summary');const g=groups[groups.length-1];if(g&&g.s===s)g.items.push([l,li]);else groups.push({s,items:[[l,li]]})});
  return groups.map(g=>{const n=g.items.length,cols=n===4?4:n>=3?3:Math.max(n,1),op=openTile[id];
   const tiles=g.items.map(([l,li])=>{const ch=change(l)||'<em></em>',dt=arr(l.detail).length>0,o=dt&&op===li;return `<div${dt?` class="tap${o?' on':''}" role="button" tabindex="0" data-tile="${esc(id)}:${li}" aria-expanded="${o}" aria-label="${esc(l.label)}: ${esc(String(l.value))}. ${o?'Hide':'Show'} the list"`:''}><span>${esc(l.label)}</span><b>${esc(fmtVal(l.value))}</b>${ch.includes('<i>')?ch:ch+'<i></i>'}<u>${spark(l.spark)}</u></div>`}).join('');
   const mine=g.items.some(([,li])=>li===op);
@@ -366,7 +366,7 @@ function drawSide(){
   const sh=sec.firstElementChild;if(sh._h!==head){sh.innerHTML=head;sh._h=head}
   const ul=sec.children[1];
   const okL=u=>/^https:\/\//.test(u||''),rows=[];let lastG='';
-  arr(v.items).filter(x=>x&&x.t).slice(0,8).forEach((x,j)=>{const g=str(x.group);if(g&&g!==lastG)rows.push({key:'g:'+id+':'+g,nocb:true,cls:'grp',html:`<h3>${esc(g)}</h3>`});lastG=g||lastG;
+  arr(v.items).filter(x=>x&&x.t).slice(0,8).forEach((x,j)=>{const g=str(x.group)||'Details';if(g&&g!==lastG)rows.push({key:'g:'+id+':'+g,nocb:true,cls:'grp',html:`<h3>${esc(g)}</h3>`});lastG=g||lastG;
    const iid=x.id?String(x.id):id+'-'+j,key='s:'+id+':'+iid,e={id:iid,t:str(x.t),d:str(x.d),tag:x.tag?str(x.tag):'',section:str(v.title||id)+(g?' ('+g+')':'')};reg.set(key,e);
    rows.push({key,nocb:true,cls:'info',html:rowHTML(key,e,{link:okL(x.link)?`<a class="lnk" href="${esc(x.link)}" target="_blank" rel="noopener">${esc(str(x.linkText)||'Open')}</a>`:''})})});
   patch(ul,rows);ul.style.borderTop=rows.length&&n?'1px solid var(--div)':'';
@@ -380,14 +380,13 @@ function placeAsk(){
  if(askEl.parentNode!==li)li.appendChild(askEl);askSkp.hidden=!skippable.has(openKey);
 }
 function draw(){reg.clear();skippable.clear();safe('priorities',drawPrio);safe('to do',drawLists);safe('projects',drawSide);placeAsk();safe('tabs',drawTabs)}
-const TABS=[['prio','Top priorities'],['todo','To do'],['today','Today'],['coming','Coming up'],['side','Projects']];
+const TABS=[['prio','Top priorities'],['todo','To do'],['today','Agenda'],['side','Projects']];
 let tabAt='',tabLock=0;
 const pmBtn=$('pm-btn'),pmVeil=$('pm-veil'),pmDr=$('pm-drawer');
 function tabTargets(){const out=[];for(const [id,l] of TABS){const el=$(id);if(!el||el.hidden)continue;if(id==='side'){for(const s of el.children){const t=s.querySelector('h2');out.push([s.id,t?t.textContent.replace(/\s*\(.*?\)\s*$/,''):l])}}else out.push([id,l])}return out}
 const SWIPE=matchMedia('(max-width:600px)'),dotsEl=$('dots'),carEl=document.querySelector('main.cols');
-const SECT={prio:'Top priorities',todo:'To do',today:'Today',coming:'Coming up','p-petrelis':'Work','p-lor':'Work','p-numbat':'Finances + Life Admin','p-adrev':'Hobbies','p-tcg':'Hobbies'};
 function drawSect(list){const s=$('sum'),h=$('sect');if(!s||!h)return;const first=!SWIPE.matches||!list.length||tabAt===list[0][0]||!tabAt;
- s.classList.toggle('off',!first);h.hidden=first;if(!first)h.textContent=SECT[tabAt]||(tabAt.startsWith('p-')?'Other projects':'')}
+ s.classList.toggle('off',!first);h.hidden=first;if(!first){const m=list.find(x=>x[0]===tabAt);h.textContent=m?m[1]:''}}
 function drawDots(){if(!dotsEl)return;drawSect(SWIPE.matches?tabTargets():[]);const list=SWIPE.matches?tabTargets():[];const key=list.map(x=>x[0]).join()+'|'+tabAt;if(dotsEl.dataset.k===key)return;dotsEl.dataset.k=key;dotsEl.textContent='';
  if(list.length<2)return;for(const [id,l] of list){const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',l);b.setAttribute('aria-current',String(id===tabAt));b.onclick=()=>goTo(id);dotsEl.append(b)}}
 function goTo(id){tabAt=id;carTouched=true;tabLock=Date.now()+900;const sm=matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
@@ -419,7 +418,7 @@ function pmBuild(){pmDr.textContent='';
   if(document.getElementById('pl-acct')){const so=document.createElement('button');so.type='button';so.className='pm-it pm-so';so.textContent='Sign out';
    so.onclick=()=>{const x=document.getElementById('pl-acct');if(x)x.click()};u.append(so)}
   pmDr.append(u)}}
-const MINE='kookaburra-v17';
+const MINE='kookaburra-v18';
 const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
 const verLine=()=>{const v=appVer();return v?'App version '+v:HOSTED&&/\d+$/.test(MINE)?'Version '+MINE.match(/\d+$/)[0]:''};
 let updT=0;
