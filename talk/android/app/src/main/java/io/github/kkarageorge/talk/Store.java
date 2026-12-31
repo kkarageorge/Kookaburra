@@ -60,7 +60,7 @@ final class Store {
     for (Video v : l) if (v.id.equals(id) && v.at != at) { v.at = at; save(c, l); return; }
   }
 
-  static void car(String s) { if (!s.equals(car)) { car = s; if (onPhone != null) onPhone.run(); } }
+  static void car(String s) { if (!s.equals(car)) { car = s; android.util.Log.i(TAG, "phone says: " + s); if (onPhone != null) onPhone.run(); } }
 
   /** The video's name, from YouTube's public lookup. If it fails the list says "YouTube video". */
   private static void name(Context c, String id) {

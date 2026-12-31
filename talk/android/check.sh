@@ -41,7 +41,7 @@ log | tee talk-real.txt | grep Cockatoo | sed 's/^/REAL /'
 adb shell am force-stop $P; adb logcat -c; share "https://youtu.be/$V1?t=100" >/dev/null
 adb shell "am start -W -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --ez quiet true --ez standIn true --es android.intent.extra.TEXT 'https://youtu.be/$V1?t=100'"
 adb shell am start -W --display "$D" -n $P/.CarActivity; await "player state 1 at 10[0-9]" 20; sleep 6
-see | grep -q "Playing in the car" || bad "the phone doesn't say it's playing"
+await "phone says: Playing in the car" 5; adb exec-out screencap -p > talk-playing.png # (the reader looks at the car screen here, so check the log)
 adb shell input -d "$D" keyevent KEYCODE_DPAD_RIGHT; sleep 2; adb shell input -d "$D" keyevent KEYCODE_DPAD_CENTER; await "player state 2 at 1[12]" 5
 adb shell input -d "$D" keyevent KEYCODE_DPAD_CENTER; sleep 3
 adb shell am start -W --display "$D" -a android.settings.SETTINGS -f 0x18000000; await "paused at 1[123][0-9]" 15
@@ -58,5 +58,5 @@ menu() { adb logcat -c; adb shell am start -W -S -n $P/.MainActivity --ez menuTe
 menu newer "Update found" ""; menu latest "You're up to date" "--ez newest true"
 tap "Car Setup"; adb exec-out screencap -p > talk-setup.png; see | grep -q "Unknown sources" || bad "Car Setup didn't open"
 log > talk-log.txt; log | grep -q FATAL && bad "crashed"
-for f in talk-home talk-ready talk-embed talk-car talk-new talk-latest talk-setup; do echo "PNG $f $(base64 -w0 $f.png)"; done
+for f in talk-home talk-ready talk-embed talk-car talk-new talk-playing talk-latest talk-setup; do echo "PNG $f $(base64 -w0 $f.png)"; done
 [ $ok = 1 ] && echo "Cockatoo check passed" || exit 1
