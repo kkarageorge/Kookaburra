@@ -190,6 +190,18 @@ main section.panel,#side{position:relative;flex:0 0 100%;box-sizing:border-box;s
 @media(min-width:601px){body:has(#plr:not([hidden])){padding-bottom:72px}}
 @media(max-width:600px){#plr{position:static}#play-b{align-self:flex-start;margin:0 12px 10px}}
 @media(max-width:600px){body.kbtyping #alerts,body.kbtyping #sum,body.kbtyping #dots,body.kbtyping #plr,body.kbtyping #play-b,body.kbtyping #sect{display:none!important}}
+
+/* 1-Jan UI clean-up from KK's Fold (large text) */
+#pm-drawer{overflow-y:auto;overscroll-behavior:contain}
+.ovn a.lnk,.sum a.lnk,.rw p a.lnk{display:inline;min-height:0;padding:8px 0;line-height:inherit}
+.rw.nocb:has(>.thumb){column-gap:10px}.dl li:has(>.thumb.sm){gap:10px}.thumb.sm{margin-right:2px}
+@media(max-width:480px){
+ .st.n3{--n:2!important}.st.n3>div:last-child{grid-column:1/-1}
+ .st.n1{grid-template-columns:1fr!important}.st.n1>div{display:flex!important;flex-wrap:wrap;align-items:baseline;column-gap:12px;row-gap:2px;grid-row:auto!important}
+ .st.n1>div>span{flex:1 1 auto;min-width:0}.st.n1>div>b{flex:none}.st.n1>div>em,.st.n1>div>i,.st.n1>div>u{flex:1 0 100%}.st.n1>div>em:empty{display:none}
+}
+#kb-upd{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:70;display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:8px;background:#0F6CBD;color:#fff;font-size:15px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+#kb-upd[hidden]{display:none}#kb-upd span{flex:1}#kb-upd button{font:inherit;font-weight:600;min-height:40px;padding:0 14px;border:0;border-radius:6px;background:#fff;color:#0F6CBD;cursor:pointer}
 </style></head>
 <body>
 <header id="bar"><button type="button" id="pm-btn" aria-label="Menu" aria-expanded="false" aria-controls="pm-drawer" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><img class="logo" src="icons/icon-192.png" width="34" height="34" alt="Kookaburra"><span class="bt">Kookaburra</span><span class="hd" id="hd"></span><span class="stamp" id="stamp"></span></header>
@@ -362,7 +374,7 @@ function tileBlocks(id,lines,part){if(!lines.length)return'';const groups=[];lin
  return (part==='first'?groups.slice(0,1):part==='rest'?groups.slice(1):groups).map(g=>{const n=g.items.length,cols=n===4?4:n>=3?3:Math.max(n,1),op=openTile[id];
   const tiles=g.items.map(([l,li])=>{const ch=change(l)||'<em></em>',dt=arr(l.detail).length>0,o=dt&&op===li;return `<div${dt?` class="tap${o?' on':''}" role="button" tabindex="0" data-tile="${esc(id)}:${li}" aria-expanded="${o}" aria-label="${esc(l.label)}: ${esc(String(l.value))}. ${o?'Hide':'Show'} the list"`:''}><span>${esc(l.label)}</span><b>${esc(fmtVal(l.value))}</b>${ch.includes('<i>')?ch:ch+'<i></i>'}<u>${spark(l.spark)}</u></div>`}).join('');
   const mine=g.items.some(([,li])=>li===op);
-  return `${g.s?`<h3 class="ssec">${esc(g.s)}</h3>`:''}<div class="st${n===4?' n4':''}" style="--n:${cols}">${tiles}</div>${mine?tileList(id,lines):''}${part==='rest'?`<ul class="rows sx" data-sec="${esc(g.s)}"></ul>`:''}`}).join('')}
+  return `${g.s?`<h3 class="ssec">${esc(g.s)}</h3>`:''}<div class="st${n===4?' n4':n===3?' n3':n===1?' n1':''}" style="--n:${cols}">${tiles}</div>${mine?tileList(id,lines):''}${part==='rest'?`<ul class="rows sx" data-sec="${esc(g.s)}"></ul>`:''}`}).join('')}
 function tileList(id,lines){const li=openTile[id];if(li==null||!lines[li]||!arr(lines[li].detail).length)return'';const l=lines[li];
  const rows=arr(l.detail).slice(0,20).filter(x=>x&&(x.t||x.amount)).map(x=>`<li>${/^https:\/\//.test(x.img||'')?`<img class="thumb sm" src="${esc(x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<div><b>${esc(str(x.t))}</b><small>${esc([str(x.date),str(x.account)].filter(Boolean).join(' · '))}</small>${/^https:\/\//.test(x.link||'')?`<a class="lnk" href="${esc(x.link)}" target="_blank" rel="noopener">${esc(str(x.linkText)||'Open')}</a>`:''}</div><span class="amt">${esc(str(x.amount))}</span></li>`).join('');
  return `<div class="dl"><h3>${esc(str(l.label))}</h3><ul>${rows}</ul>${l.more?`<p>${esc(str(l.more))}</p>`:''}</div>`}
@@ -442,7 +454,7 @@ function pmSettings(){const A=window.KookaburraAndroid,out=[],call=f=>()=>{pmClo
  if(A&&A.claudeSetup)out.push(['Claude in the Car',call('claudeSetup')]);
  if(document.getElementById('pl-acct'))out.push(['Sign out',()=>{const x=document.getElementById('pl-acct');if(x)x.click()}]);
  return out}
-const MINE='kookaburra-v31';
+const MINE='kookaburra-v32';window.kbMine=MINE;
 const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
 const verLine=()=>{const v=appVer();return v?'App version '+v:HOSTED&&/\d+$/.test(MINE)?'Version '+MINE.match(/\d+$/)[0]:''};
 let updT=0;
@@ -520,7 +532,10 @@ askEl.addEventListener('click',ev=>{ev.stopPropagation();
  else if(ev.target.id==='ask-copy'){const e=reg.get(openKey);if(!e)return;const t=textFor(e,(ta.value||'').trim()||'(what you want)');const shown=()=>{ta.value=t;ta.focus();ta.select();say('Copy failed here. The message is selected in the box, so copy it yourself.')};try{navigator.clipboard.writeText(t).then(()=>say('Copied. Paste it in your Claude chat.'),shown)}catch(err){shown()}}});
 askEl.addEventListener('keydown',ev=>{if(ev.key==='Escape')toggle(openKey)});
 ta.addEventListener('focus',()=>setTimeout(()=>{try{ta.scrollIntoView({block:'nearest'})}catch(e){}},300));
+let kbMoved=0,kbTx=0,kbTy=0;addEventListener('touchstart',e=>{const t=e.touches[0];kbTx=t.clientX;kbTy=t.clientY},{passive:true,capture:true});
+addEventListener('touchmove',e=>{const t=e.touches[0];if(Math.abs(t.clientX-kbTx)>10||Math.abs(t.clientY-kbTy)>10)kbMoved=Date.now()},{passive:true,capture:true});
 document.querySelector('main').addEventListener('click',ev=>{
+ if(Date.now()-kbMoved<450)return;
  if(ev.target.closest('.cb,a,.ask'))return;
  const b=ev.target.closest('[data-tell],[data-open]');if(!b)return;
  const key=b.dataset.tell||b.dataset.open;if(reg.has(key))toggle(key,!!b.dataset.tell&&!skippable.has(key))});
@@ -576,5 +591,12 @@ addEventListener('claude:export',e=>e.detail.setRows('#todo',SECS.flatMap(([k,na
 document.addEventListener('focusin',e=>{if(!ph()||!isT(e.target))return;document.body.classList.add('kbtyping');const t=e.target;const go=()=>{try{t.scrollIntoView({block:'center',inline:'nearest'})}catch(x){}};setTimeout(go,60);setTimeout(go,350)});
 document.addEventListener('focusout',e=>{if(isT(e.target))setTimeout(()=>{if(!isT(document.activeElement))document.body.classList.remove('kbtyping')},50)});
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>{const a=document.activeElement;if(document.body.classList.contains('kbtyping')&&isT(a))try{a.scrollIntoView({block:'center',inline:'nearest'})}catch(x){}})})();
+
+/* 1-Jan: an old page could stay open with no sign of an update. Check sw.js on open, on return and every 10 minutes; offer Update now. */
+(()=>{const MINE=(typeof window.kbMine==='string')?window.kbMine:'';if(!window.platypus||!/\d+$/.test(MINE))return;let bar=null,last=0;
+const show=()=>{if(bar)return;bar=document.createElement('div');bar.id='kb-upd';bar.setAttribute('role','status');bar.innerHTML='<button type="button">Update now</button><span>A new version of Kookaburra is ready.</span>';document.body.append(bar);
+ bar.querySelector('button').onclick=async()=>{bar.querySelector('span').textContent='Updating…';try{const g=await navigator.serviceWorker?.getRegistration();await g?.update()}catch(e){}setTimeout(()=>location.reload(),600)}};
+const chk=async()=>{if(Date.now()-last<60000)return;last=Date.now();try{const r=await fetch('sw.js?t='+Date.now(),{cache:'no-store'}),m=(await r.text()).match(/CACHE="([^"]+)"/);if(m&&m[1]!==MINE)show()}catch(e){}};
+setTimeout(chk,4000);setInterval(chk,600000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()})})();
 </script>
 </body></html>
