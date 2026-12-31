@@ -27,6 +27,7 @@ D=$(adb shell dumpsys display | grep -oE "mDisplayId=[0-9]+" | grep -oE "[0-9]+"
 adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.CAR_LAUNCHER | grep -q "$P" || bad "not in the car's list of apps"
 adb shell am start -W --display "$D" -n $P/.CarActivity
 await "car screen on display $D" 15; await "load $V1 at 60" 5
+for i in 1 2 3 4 5 6 7 8; do sleep 1; adb exec-out screencap -p > /tmp/e$i.png; log | grep -q "on its YouTube page" && break; cp /tmp/e$i.png talk-embed.png; done
 await "player state (-1|1|2|3|5)" 60; sleep 12; adb exec-out screencap -p > talk-car.png
 if log | grep -qE "player state 1 "; then echo "the video played"; else echo "NOTE: the player loaded but didn't play here"; fi
 # a new link while the car screen is open
@@ -35,6 +36,21 @@ share "https://www.youtube.com/watch?v=$V2"; await "load $V2 at 0" 10; sleep 12;
 adb shell am start -W --display "$D" -a android.settings.SETTINGS -f 0x18000000; await "car screen hidden, $V2" 15
 adb shell am start -W --display "$D" -n $P/.CarActivity; sleep 3
 [ "$(log | grep -c 'car screen hidden')" = 1 ] || bad "hidden more than once"
+log | tee talk-real.txt | grep Cockatoo | sed 's/^/REAL /'
+# the same with a pretend player: plays, keeps its place when the car moves, carries on after
+adb shell am force-stop $P; adb logcat -c; share "https://youtu.be/$V1?t=100" >/dev/null
+adb shell "am start -W -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --ez quiet true --ez standIn true --es android.intent.extra.TEXT 'https://youtu.be/$V1?t=100'"
+adb shell am start -W --display "$D" -n $P/.CarActivity; await "player state 1 at 10[0-9]" 20; sleep 6
+see | grep -q "Playing in the car" || bad "the phone doesn't say it's playing"
+adb shell input -d "$D" keyevent KEYCODE_DPAD_RIGHT; sleep 2; adb shell input -d "$D" keyevent KEYCODE_DPAD_CENTER; await "player state 2 at 1[12]" 5
+adb shell input -d "$D" keyevent KEYCODE_DPAD_CENTER; sleep 3
+adb shell am start -W --display "$D" -a android.settings.SETTINGS -f 0x18000000; await "paused at 1[123][0-9]" 15
+was=$(log | grep -oE "paused at [0-9]+" | tail -1 | grep -oE "[0-9]+"); sleep 8; adb logcat -c
+adb shell am start -W --display "$D" -n $P/.CarActivity; sleep 5
+adb shell am start -W --display "$D" -a android.settings.SETTINGS -f 0x18000000; await "paused at" 15
+now=$(log | grep -oE "paused at [0-9]+" | tail -1 | grep -oE "[0-9]+"); echo "hidden at $was, 8 seconds later came back, hidden again at $now"
+[ "$now" -ge "$was" ] && [ "$now" -le $((was + 11)) ] || bad "it didn't stay paused while hidden"
+log | grep Cockatoo | sed 's/^/STANDIN /'
 # opened on the car by the phone's icon
 adb shell am force-stop $P; adb logcat -c; adb shell am start -W --display "$D" -n $P/.MainActivity --ez quiet true; await "car screen on display $D" 15
 adb shell settings delete global overlay_display_devices; sleep 2
@@ -42,5 +58,5 @@ menu() { adb logcat -c; adb shell am start -W -S -n $P/.MainActivity --ez menuTe
 menu newer "Update found" ""; menu latest "You're up to date" "--ez newest true"
 tap "Car Setup"; adb exec-out screencap -p > talk-setup.png; see | grep -q "Unknown sources" || bad "Car Setup didn't open"
 log > talk-log.txt; log | grep -q FATAL && bad "crashed"
-for f in talk-home talk-ready talk-car talk-new talk-latest talk-setup; do echo "PNG $f $(base64 -w0 $f.png)"; done
+for f in talk-home talk-ready talk-embed talk-car talk-new talk-latest talk-setup; do echo "PNG $f $(base64 -w0 $f.png)"; done
 [ $ok = 1 ] && echo "Cockatoo check passed" || exit 1

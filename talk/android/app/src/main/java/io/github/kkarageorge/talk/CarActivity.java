@@ -84,7 +84,7 @@ public class CarActivity extends Activity {
     say(page ? "" : "Loading\u2026");
     android.util.Log.i(Store.TAG, "load " + id + " at " + at + (page ? " on its YouTube page" : ""));
     if (page) web.loadUrl("https://m.youtube.com/watch?v=" + id + "&t=" + at + "s");
-    else web.loadDataWithBaseURL(HOME + "/", PLAYER.replace("START", String.valueOf(at)).replace("HOME", HOME).replace("ID", id), "text/html", "utf-8", null);
+    else web.loadDataWithBaseURL(HOME + "/", (Store.standIn ? PLAYER.replace("<script src='https://www.youtube.com/iframe_api'></script>", "<script>" + STAND_IN + "</script>") : PLAYER).replace("START", String.valueOf(at)).replace("HOME", HOME).replace("ID", id), "text/html", "utf-8", null);
   }
 
   private void make() {
@@ -169,6 +169,11 @@ public class CarActivity extends Activity {
       + "function cmd(c,n){if(!ok)return;if(c=='toggle')c=p.getPlayerState()==1?'pause':'play';"
       + "if(c=='play')p.playVideo();if(c=='pause')p.pauseVideo();if(c=='skip')p.seekTo(Math.max(0,p.getCurrentTime()+n),true)}"
       + "</script><script src='https://www.youtube.com/iframe_api'></script>";
+
+  /** Emulator check only: a pretend player, because YouTube asks test machines to sign in. It counts seconds while playing. */
+  private static final String STAND_IN = "YT={Player:function(i,o){var s=5,t=o.playerVars.start,m=this;document.body.style.background='#331650';"
+      + "setInterval(function(){if(s==1)t++},1000);m.getPlayerState=function(){return s};m.getCurrentTime=function(){return t};"
+      + "m.playVideo=function(){s=1};m.pauseVideo=function(){s=2};m.seekTo=function(n){t=n};setTimeout(o.events.onReady,300)}};onYouTubeIframeAPIReady()";
 
   /** The same two questions and orders, for a normal YouTube page. */
   private static final String PAGE = "(function(){function v(){return document.querySelector('video')}"

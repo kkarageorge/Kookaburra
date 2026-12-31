@@ -70,6 +70,7 @@ public class MainActivity extends Activity {
 
   /** From the share menu. Opening the app again from the recent apps list repeats the old share, so that one is ignored. */
   private void shared(Intent i) {
+    if (Store.test(this, i, "standIn")) Store.standIn = true;
     if (i == null || !Intent.ACTION_SEND.equals(i.getAction()) || (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
     CharSequence t = i.getCharSequenceExtra(Intent.EXTRA_TEXT); take(t, "That isn't a link to a YouTube video.");
   }

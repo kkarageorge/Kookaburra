@@ -22,6 +22,7 @@ final class Store {
   static final class Video { String id, title = ""; int at; }
   static Runnable onPhone, onCar; // told when something changes
   static String car = ""; // what the car screen is doing, "" when it isn't showing
+  static boolean standIn; // emulator check only
   private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
   private static SharedPreferences p(Context c) { return c.getApplicationContext().getSharedPreferences("videos", Context.MODE_PRIVATE); }
