@@ -77,6 +77,8 @@ public class MainActivity extends Activity {
       }); }
       // "Claude in the car" in the page's menu: only opens the setup screen, the page can't read or steer Claude
       @JavascriptInterface public void claudeSetup() { runOnUiThread(() -> startActivity(new Intent(MainActivity.this, personal.cartalk.ClaudeSetup.class))); }
+      // "Briefing Voice" in the page's menu
+      @JavascriptInterface public void briefingVoice() { runOnUiThread(() -> VoicePicker.show(MainActivity.this)); }
       @JavascriptInterface public long version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode(); } catch (Exception e) { return 0; } }
     }, "KookaburraAndroid");
     android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
