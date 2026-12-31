@@ -112,8 +112,8 @@ ul.rows{list-style:none;margin:0;padding:0}
 /* project cards: KPI strip like the reports */
 .hl1{margin:0;padding:10px 12px 0;font-size:16px;font-weight:600}
 .st{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:8px;padding:10px 12px}
-.st>div{background:var(--tile);border:1px solid var(--tileline);border-radius:6px;padding:8px 10px;display:grid;grid-template-rows:1fr auto auto auto;gap:2px;align-content:start}
-@supports (grid-template-rows:subgrid){.st{grid-auto-rows:auto}.st>div{grid-row:span 4;grid-template-rows:subgrid;row-gap:2px}}
+.st>div{background:var(--tile);border:1px solid var(--tileline);border-radius:6px;padding:8px 10px;display:grid;grid-template-rows:1fr auto auto auto auto;gap:2px;align-content:start}
+@supports (grid-template-rows:subgrid){.st{grid-auto-rows:auto}.st>div{grid-row:span 5;grid-template-rows:subgrid;row-gap:2px}}
 .st i{font-style:normal;font-size:12px;color:var(--hint);line-height:1.3}
 .st span{font-size:13px;line-height:1.3;color:var(--muted)}
 .st b{font-size:24px;line-height:1.15;font-weight:400;font-variant-numeric:tabular-nums}
@@ -121,6 +121,7 @@ ul.rows{list-style:none;margin:0;padding:0}
 .st em.good{color:var(--good)}.st em.bad{color:var(--bad)}
 @media(max-width:480px){.st b{font-size:20px}.st>div{padding:8px}.st.n4{--n:2!important}}
 .r.grp .rw{display:block;padding:0}.r.grp h3{margin:0;font:inherit;color:inherit}.r.grp+.r{border-top:0}
+.st u{display:block;text-decoration:none}.st u svg{display:block;width:100%;height:30px;margin-top:4px}.st u polyline{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}.st u circle{fill:var(--accent)}
 .ovn{margin:0;padding:8px 12px 10px;font-size:14px;color:var(--muted);border-top:1px solid var(--div)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 footer{font-size:13px;color:var(--hint);padding:14px 2px 0;line-height:1.45}
@@ -329,6 +330,9 @@ function drawLists(){
    return{key,nocb:!x.do,cls:(x.do?'':'info')+(isDone?' done':''),html:rowHTML(key,x,{tick:x.do?x.id:'',src:'list',done:isDone})}});
   patch($(k),rows);$('g-'+k).hidden=!rows.length;$('n-'+k).textContent=todo.length?todo.length+' to do':'';if(rows.length)any=true}
  $('n-todo').textContent=total?total+' to do':'';$('todo').hidden=!any}
+function spark(a){const v=arr(a).map(Number).filter(x=>isFinite(x)).slice(-60);if(v.length<2)return'';const lo=Math.min(...v),hi=Math.max(...v),r=hi-lo||1,W=100,H=30,p=3;
+ const pts=v.map((x,i)=>[(i/(v.length-1))*W,H-p-((x-lo)/r)*(H-2*p)]);const L=pts[pts.length-1];
+ return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')}"/></svg>`}
 function drawSide(){
  const box=$('side'),want=new Set(stats.map(s=>s.id));
  for(const s of [...box.children])if(!want.has(s.dataset.key))s.remove();
@@ -336,7 +340,7 @@ function drawSide(){
   if(!sec){sec=document.createElement('section');sec.className='panel';sec.dataset.key=id;sec.id='p-'+id;sec.innerHTML='<div class="sh"></div><ul class="rows"></ul><p class="ovn" hidden></p>'}
   const lines=arr(v.lines).filter(l=>l&&l.label!=null).slice(0,6),n=lines.length;
   const cols=n===4?4:n>=3?3:Math.max(n,1);
-  const head=`<div class="ph"><h2>${esc(v.title||id)}</h2><span class="as">${esc(asOf(v))}</span></div>${v.headline?`<p class="hl1">${esc(v.headline)}</p>`:''}${n?`<div class="st${n===4?' n4':''}" style="--n:${cols}">${lines.map(l=>{const ch=change(l)||'<em></em>';return `<div><span>${esc(l.label)}</span><b>${esc(fmtVal(l.value))}</b>${ch.includes('<i>')?ch:ch+'<i></i>'}</div>`}).join('')}</div>`:''}`;
+  const head=`<div class="ph"><h2>${esc(v.title||id)}</h2><span class="as">${esc(asOf(v))}</span></div>${v.headline?`<p class="hl1">${esc(v.headline)}</p>`:''}${n?`<div class="st${n===4?' n4':''}" style="--n:${cols}">${lines.map(l=>{const ch=change(l)||'<em></em>';return `<div><span>${esc(l.label)}</span><b>${esc(fmtVal(l.value))}</b>${ch.includes('<i>')?ch:ch+'<i></i>'}<u>${spark(l.spark)}</u></div>`}).join('')}</div>`:''}`;
   const sh=sec.firstElementChild;if(sh._h!==head){sh.innerHTML=head;sh._h=head}
   const ul=sec.children[1];
   const okL=u=>/^https:\/\//.test(u||''),rows=[];let lastG='';
@@ -390,7 +394,7 @@ function pmBuild(){pmDr.textContent='';
   if(document.getElementById('pl-acct')){const so=document.createElement('button');so.type='button';so.className='pm-it pm-so';so.textContent='Sign out';
    so.onclick=()=>{const x=document.getElementById('pl-acct');if(x)x.click()};u.append(so)}
   pmDr.append(u)}}
-const MINE='kookaburra-v12';
+const MINE='kookaburra-v13';
 const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
 const verLine=()=>{const v=appVer();return v?'App version '+v:HOSTED&&/\d+$/.test(MINE)?'Version '+MINE.match(/\d+$/)[0]:''};
 let updT=0;
