@@ -18,20 +18,20 @@ import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
 /** The menu all KK's apps share: it slides in from the left, the X sits where the menu button was, and Check for updates
- *  (with how the check went) and Sign out are at the bottom. Sizes match #pm-drawer in Kookaburra's index.html. */
+ *  (with how the check went) is at the bottom. No Sign out: this app has no account. Sizes match #pm-drawer in Kookaburra's index.html. */
 final class Drawer {
   static final int MENU = 0, CLOSE = 1, CHECK = 2;
   private final Activity a;
   private final View veil;
   private final LinearLayout panel, items;
   private final TextView status;
-  private final View update, out;
+  private final View update;
   private final Runnable late = () -> tell("Couldn't check. Try again.", false);
   private final int wide;
   private final OnBackInvokedCallback back = this::close;
   private boolean open;
 
-  Drawer(Activity a, FrameLayout root, Runnable signOut) {
+  Drawer(Activity a, FrameLayout root) {
     this.a = a;
     veil = new View(a); veil.setBackgroundColor(Color.argb(89, 0, 0, 0)); veil.setVisibility(View.GONE); veil.setOnClickListener(v -> close());
     veil.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -52,7 +52,6 @@ final class Drawer {
     box.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.argb(24, 0, 0, 0)), new ColorDrawable(Color.WHITE), null));
     box.setOnClickListener(v -> look()); update = box;
     panel.addView(box, new LinearLayout.LayoutParams(-1, -2));
-    out = row("Sign out", false); out.setOnClickListener(v -> { close(); signOut.run(); }); panel.addView(out);
     panel.setPadding(0, 0, 0, dp(8));
     root.addView(panel, new FrameLayout.LayoutParams(wide, -1, Gravity.LEFT));
   }
@@ -93,7 +92,6 @@ final class Drawer {
   void open() {
     if (open) return;
     open = true; if (update.isEnabled()) status.setText(version());
-    out.setVisibility(Api.signedIn(a) ? View.VISIBLE : View.GONE);
     veil.setVisibility(View.VISIBLE); panel.setVisibility(View.VISIBLE); panel.setTranslationX(-wide);
     panel.animate().translationX(0).setDuration(200).withEndAction(null);
     a.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back);
@@ -118,7 +116,7 @@ final class Drawer {
 
   private void tell(String s, boolean shut) {
     status.removeCallbacks(late); update.setEnabled(true); status.setText(s);
-    android.util.Log.i(TalkService.TAG, "update check: " + s);
+    android.util.Log.i(Store.TAG, "update check: " + s);
     if (shut) close();
   }
 

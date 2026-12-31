@@ -39,7 +39,7 @@ class Updater {
           if (o.optString("name").endsWith(".apk")) apk = o.optString("browser_download_url");
         }
         long mine = a.getPackageManager().getPackageInfo(a.getPackageName(), 0).getLongVersionCode();
-        if (TalkTest.newest(a)) mine = latest;
+        if (Store.test(a, a.getIntent(), "newest")) mine = latest; // emulator check only
         if (latest == 0 || (latest > mine && apk == null)) throw new Exception("release not readable");
         if (latest <= mine) { tell(a, say, false); return; }
         tell(a, say, true);

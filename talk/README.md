@@ -1,10 +1,11 @@
-# Talk to Claude (Cockatoo)
+# Cockatoo
 
-A hands-free call with Claude, for Android Auto and the phone. Its own app (`io.github.kkarageorge.talk`), with its own sign-in, icon and updates. Needs Android 14+. The app's display name is in `android/app/src/main/res/values/strings.xml`.
+Plays a YouTube link on the car's Android Auto screen while the car is parked. Paste the link on the phone, or share it from YouTube. Its own app, with its own icon and updates. No account and no server. (Until 31 Dec 2026 it was "Talk to Claude", which is why the folder, package `io.github.kkarageorge.talk` and release tag are called `talk`. Don't rename them: installed copies would stop updating.)
 
-- `TalkService` places a self-managed phone call (Android Telecom), so the car's microphone, speakers and hang-up button work. Speech to text and the voice are the phone's own; `Voices` holds the voice list.
-- `CarService` puts one item, "Talk to Claude", among Android Auto's media apps.
-- `index.html` here is the sign-in page the app opens once (same account as Platypus). The app then takes the session over.
-- `../supabase/functions/claude-talk` (deployed in Supabase, project kk-personal) answers with Claude, using KK's sign-in for data and the `ANTHROPIC_API_KEY` secret. It reads the board, briefing, notes pages and the notes page `claude-memory`; it can add to that page and leave jobs in `kb-inbox`. Conversations are kept in `car-chats`.
+- `MainActivity`: the phone screen and the share-menu entry. `Links` finds the video in the text. `Store` keeps the last 12 videos and how far through each one is, on the phone only.
+- `CarActivity`: the car screen (`CAR_LAUNCHER`), using YouTube's embedded player. If a video can't be embedded, it opens the video's YouTube page.
+- **Parked only.** Android Auto opens this kind of app only when parked and removes it when the car moves; the video then pauses. The app has no driving check of its own and must never be marked `distractionOptimized`.
+- **Marked as a game.** Google lists games as the only parked apps open to everyone on Android Auto; video apps are for invited partners. Installed directly, it needs Android Auto's developer setting "Unknown sources" and Android 15 or later. A change by Google could hide it.
 - Release: merging a change under `talk/android/` builds it and publishes `Talk.apk` to the `talk` release; the app offers the update itself. Same signing key as Kookaburra (`../android/upload-key.p12`); never replace it.
-- `android/check.sh` tests it on an emulator. The car itself can only be tested in the car.
+- `android/check.sh` tests it on an emulator with a second screen. The car itself can only be tested in the car.
+- `../supabase/functions/claude-talk` belonged to the old app and nothing uses it now.
