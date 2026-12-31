@@ -34,7 +34,8 @@ import java.util.concurrent.Executors;
 import personal.cartalk.ClaudeTile;
 
 /** Kookaburra as a media app: in Android Auto it sits next to Spotify. Play reads today's briefing out loud,
- *  one section after another; next and previous jump between sections; pause stops at the current sentence.
+ *  one point after another, in the phone's own voice; next skips to the next point and previous goes back one (the car's track
+ *  buttons too); after a pause the point starts again. The phone app's page plays it through the same service (Player).
  *  A second tab starts voice mode in the Claude app (31-Dec, see personal.cartalk). While that is what the car shows,
  *  play and pause belong to Claude; the briefing and Claude never run at the same time. */
 public class BriefingService extends MediaBrowserServiceCompat {
@@ -50,14 +51,16 @@ public class BriefingService extends MediaBrowserServiceCompat {
 
   private MediaSessionCompat session;
   private TextToSpeech tts;
-  private boolean ttsReady;
+  private boolean ttsReady, ttsFailed, waiting; // waiting: the briefing is loaded, the voice isn't yet
+  private boolean held;             // paused by a short sound (directions, a message): carry on after it
   private final Handler main = new Handler(Looper.getMainLooper());
   private final ExecutorService io = Executors.newSingleThreadExecutor();
   private Briefing brief;
-  private final List<String> lines = new ArrayList<>();
-  private final List<Integer> sectionStart = new ArrayList<>();
-  private final List<String> sectionTitle = new ArrayList<>();
+  private java.time.LocalDate briefDay; // the day it was loaded
+  static final String POINT = "point:", BRIEFING = "briefing";
+  private final List<Briefing.Point> points = new ArrayList<>();
   private int pos;
+  private long saidAt; // when this point started, so previous can tell "again" from "the one before"
   private int state = PlaybackStateCompat.STATE_NONE;
   private AudioManager am;
   private AudioFocusRequest focus;
@@ -82,7 +85,9 @@ public class BriefingService extends MediaBrowserServiceCompat {
           if (claude.getTalking() || android.os.SystemClock.elapsedRealtime() - carConnected > 3000) claude.play();
           return;
         }
-        if (lines.isEmpty()) startFrom(ALL); else resume();
+        // carry on after a pause; a finished briefing, or one from another day, is loaded fresh
+        boolean old = brief != null && !java.time.LocalDate.now(Briefing.PERTH).equals(briefDay);
+        if (state == PlaybackStateCompat.STATE_PAUSED && !points.isEmpty() && !old) resume(); else startFrom(ALL);
       }
       @Override public void onPlayFromMediaId(String id, Bundle extras) { startFrom(id); }
       @Override public void onPlayFromSearch(String query, Bundle extras) { // "Hey Google, play Kookaburra", or "play Claude on Kookaburra"
@@ -92,6 +97,7 @@ public class BriefingService extends MediaBrowserServiceCompat {
       @Override public void onStop() { if (claudeShown) claude.stop(); else stopAll(); }
       @Override public void onSkipToNext() { if (!claudeShown) jump(+1); }
       @Override public void onSkipToPrevious() { if (!claudeShown) jump(-1); }
+      @Override public void onSkipToQueueItem(long id) { if (!claudeShown && id >= 0 && id < points.size()) { pos = (int) id; speakFromStart(); } }
     });
     setSessionToken(session.getSessionToken());
     setState(PlaybackStateCompat.STATE_NONE, null);
@@ -102,14 +108,14 @@ public class BriefingService extends MediaBrowserServiceCompat {
 
   /** Starts the phone's speech app. If the one asked for can't speak English here, the phone's default takes over. */
   private void newVoice(String engine) {
-    ttsReady = false;
+    ttsReady = ttsFailed = false;
     if (tts != null) tts.shutdown();
     TextToSpeech[] t = new TextToSpeech[1];
     t[0] = tts = new TextToSpeech(this, st -> main.post(() -> {
       if (t[0] != tts || running != this) return;
       boolean ok = st == TextToSpeech.SUCCESS;
       if ((!ok || !Voices.apply(this, tts)) && engine != null) { newVoice(null); return; }
-      if (!ok) { if (state == PlaybackStateCompat.STATE_PLAYING) speakFromStart(); return; }
+      if (!ok) { ttsFailed = true; if (waiting || state == PlaybackStateCompat.STATE_PLAYING) speakFromStart(); return; }
       ttsReady = true;
       android.util.Log.i(TAG, "voice " + Voices.name(tts));
       tts.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
@@ -124,19 +130,22 @@ public class BriefingService extends MediaBrowserServiceCompat {
         }); }
         private boolean mine(String id) { return t[0] == tts && state == PlaybackStateCompat.STATE_PLAYING && String.valueOf(pos).equals(id); }
       });
-      if (state == PlaybackStateCompat.STATE_PLAYING) speak(); // the voice was changed in the middle of the briefing
+      if (waiting) speakFromStart();
+      else if (state == PlaybackStateCompat.STATE_PLAYING) speak(); // the voice was changed in the middle of the briefing
     }), engine);
   }
 
   static void voiceChanged() { if (running != null) running.newVoice(Voices.engine(running)); }
   static void quiet() { if (running != null && running.state == PlaybackStateCompat.STATE_PLAYING && !running.claudeShown) running.pause(); }
 
-  /** Test copies only: reads two made-up lines, because the emulator has no sign-in and so no briefing. */
+  /** Test copies only: reads three made-up points, because the emulator has no sign-in and so no briefing. */
   static void sayTest() {
     BriefingService s = running; if (s == null) return;
-    s.claudeShown = false; s.lines.clear(); s.sectionStart.clear(); s.sectionTitle.clear();
-    s.sectionStart.add(0); s.sectionTitle.add("Test"); s.lines.addAll(Arrays.asList("One.", "Two.")); s.pos = 0;
-    s.speakFromStart();
+    s.claudeShown = false; s.points.clear();
+    s.points.add(new Briefing.Point("a", "First Point", "This is the first made-up point, and it goes on for quite a while so that there is time to skip it before it has finished."));
+    s.points.add(new Briefing.Point("b", "Second Point", "This is the second one, which is also long enough to be paused or skipped before it ends."));
+    s.points.add(new Briefing.Point("c", "Third Point", "Three."));
+    s.queue(null); s.speakFromStart();
   }
 
   @Override public BrowserRoot onGetRoot(@NonNull String pkg, int uid, Bundle hints) {
@@ -177,7 +186,8 @@ public class BriefingService extends MediaBrowserServiceCompat {
         Briefing b = Briefing.load(this);
         main.post(() -> brief = b);
         items.add(item(ALL, b.stale ? "Latest briefing" : "Today's briefing", b.dayTitle));
-        for (Briefing.Section s : b.sections) if (!s.id.equals("intro") && !s.id.equals("end")) items.add(item(s.id, s.title, s.lines.size() + " parts"));
+        // tap a point to start from there
+        for (int i = 1; i < b.points.size() - 1; i++) items.add(item(POINT + b.points.get(i).id, b.points.get(i).title, i + 1 + " of " + b.points.size()));
       } catch (Api.SignedOut e) {
         items.add(item(ALL, "Sign in needed", e.getMessage()));
       } catch (Exception e) {
@@ -205,35 +215,15 @@ public class BriefingService extends MediaBrowserServiceCompat {
   public static void claudePinsChanged() { if (running != null) running.notifyChildrenChanged(TAB_CLAUDE); }
 
   private void startClaude(String id) {
-    int mine = ++request; afterClaude = null;
+    request++; afterClaude = null; waiting = held = false; session.setQueue(null);
     if (tts != null) tts.stop();
     if (focus != null) am.abandonAudioFocusRequest(focus);
     foreground(false);
     state = PlaybackStateCompat.STATE_STOPPED; // the briefing's own state
-    if (id.equals(ClaudeTile.BRIEFING) && !claude.getBusy()) {
-      claudeShown = false;
-      setState(PlaybackStateCompat.STATE_BUFFERING, null);
-      io.execute(() -> {
-        String text = null, why = "Nothing in today's briefing yet.";
-        try { text = Briefing.load(this).forClaude(); }
-        catch (Exception e) { why = e instanceof Api.SignedOut ? e.getMessage() : "Couldn't load your briefing. Check the phone has signal and try again."; }
-        String t = text, w = why;
-        main.post(() -> { if (mine != request) return; if (t == null) setState(PlaybackStateCompat.STATE_ERROR, w); else giveClaude(t); });
-      });
-      return;
-    }
     claudeShown = true;
-    if (id.equals(ClaudeTile.BRIEFING)) return; // a conversation is already running
     if (!claude.start(id)) { claudeShown = false; setState(PlaybackStateCompat.STATE_ERROR, "That project isn't pinned any more."); return; }
     claudeChanged();
   }
-
-  private void giveClaude(String briefing) {
-    state = PlaybackStateCompat.STATE_STOPPED; claudeShown = true;
-    claude.startBriefing(briefing); claudeChanged();
-  }
-  /** Test copies only: the emulator has no sign-in and so no briefing. */
-  static void briefClaudeTest() { if (running != null) running.giveClaude("This is a made-up briefing. Answer with only the word Ready."); }
 
   /** The conversation moved on: show it, or start the briefing that was waiting for it to close. */
   private void claudeChanged() {
@@ -267,29 +257,36 @@ public class BriefingService extends MediaBrowserServiceCompat {
     if (id.startsWith(ClaudeTile.PREFIX)) { startClaude(id); return; }
     if (claudeShown && (claude.getBusy() || claude.getStopping())) { afterClaude = id; claude.stop(); return; }
     claudeShown = false;
-    int mine = ++request;
+    int mine = ++request; waiting = held = false;
+    if (tts != null) tts.stop();
+    session.setMetadata(new MediaMetadataCompat.Builder().putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, BRIEFING)
+        .putString(MediaMetadataCompat.METADATA_KEY_TITLE, "Loading your briefing").putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, art).build());
     setState(PlaybackStateCompat.STATE_BUFFERING, null);
     io.execute(() -> {
       try {
         Briefing b = Briefing.load(this);
-        main.post(() -> { if (mine != request) return; brief = b; queue(b, id); speakFromStart(); });
+        main.post(() -> { if (mine != request) return; brief = b; briefDay = java.time.LocalDate.now(Briefing.PERTH); points.clear(); points.addAll(b.points); queue(id); speakFromStart(); });
       } catch (Exception e) {
         main.post(() -> { if (mine == request) setState(PlaybackStateCompat.STATE_ERROR, e instanceof Api.SignedOut ? e.getMessage() : "Couldn't load your briefing. Check the phone has signal and try again."); });
       }
     });
   }
 
-  private void queue(Briefing b, String id) {
-    lines.clear(); sectionStart.clear(); sectionTitle.clear();
-    for (Briefing.Section s : b.sections) {
-      if (!id.equals(ALL) && !s.id.equals(id)) continue;
-      sectionStart.add(lines.size()); sectionTitle.add(s.title); lines.addAll(s.lines);
-    }
+  /** Lists the points for the car's queue, and starts at the one asked for. */
+  private void queue(String id) {
     pos = 0;
+    List<MediaSessionCompat.QueueItem> q = new ArrayList<>();
+    for (int i = 0; i < points.size(); i++) {
+      if ((POINT + points.get(i).id).equals(id)) pos = i;
+      q.add(new MediaSessionCompat.QueueItem(new MediaDescriptionCompat.Builder().setMediaId(POINT + points.get(i).id).setTitle(points.get(i).title).build(), i));
+    }
+    session.setQueueTitle("Today's briefing"); session.setQueue(q);
   }
 
   private void speakFromStart() {
-    if (lines.isEmpty()) { setState(PlaybackStateCompat.STATE_ERROR, "Nothing in today's briefing yet."); return; }
+    if (points.isEmpty()) { setState(PlaybackStateCompat.STATE_ERROR, "Nothing in today's briefing yet."); return; }
+    waiting = held = false;
+    if (!ttsReady && !ttsFailed) { waiting = true; setState(PlaybackStateCompat.STATE_BUFFERING, null); return; }
     if (!ttsReady) { setState(PlaybackStateCompat.STATE_ERROR, "This phone's text-to-speech isn't ready. Check Settings > Text-to-speech."); return; }
     if (!takeFocus()) { setState(PlaybackStateCompat.STATE_PAUSED, null); return; }
     setState(PlaybackStateCompat.STATE_PLAYING, null);
@@ -299,24 +296,28 @@ public class BriefingService extends MediaBrowserServiceCompat {
   }
 
   private void resume() {
-    if (pos >= lines.size()) pos = 0;
+    if (pos >= points.size()) pos = 0;
     speakFromStart();
   }
 
   private void speak() {
-    if (pos >= lines.size()) { stopAll(); return; }
+    if (pos >= points.size()) { stopAll(); return; }
     meta();
-    android.util.Log.i(TAG, "say " + pos + "/" + lines.size());
-    tts.speak(lines.get(pos), TextToSpeech.QUEUE_FLUSH, null, String.valueOf(pos));
+    saidAt = android.os.SystemClock.elapsedRealtime();
+    setState(PlaybackStateCompat.STATE_PLAYING, null); // moves the car's queue along
+    android.util.Log.i(TAG, "say " + pos + "/" + points.size());
+    tts.speak(points.get(pos).text, TextToSpeech.QUEUE_FLUSH, null, String.valueOf(pos));
   }
 
   private void pause() {
+    waiting = held = false;
     if (tts != null) tts.stop();
     setState(PlaybackStateCompat.STATE_PAUSED, null);
     foreground(false);
   }
 
   private void stopAll() {
+    waiting = held = false;
     if (tts != null) tts.stop();
     pos = 0;
     setState(PlaybackStateCompat.STATE_STOPPED, null);
@@ -326,28 +327,35 @@ public class BriefingService extends MediaBrowserServiceCompat {
   }
 
   private void jump(int dir) {
-    if (sectionStart.isEmpty()) return;
-    int cur = 0; for (int i = 0; i < sectionStart.size(); i++) if (sectionStart.get(i) <= pos) cur = i;
-    int to = dir > 0 ? cur + 1 : (pos - sectionStart.get(cur) > 1 ? cur : Math.max(0, cur - 1));
-    if (to >= sectionStart.size()) { stopAll(); return; }
-    pos = sectionStart.get(to);
-    if (state == PlaybackStateCompat.STATE_PLAYING) { tts.stop(); speak(); } else meta();
+    if (points.isEmpty()) return;
+    boolean playing = state == PlaybackStateCompat.STATE_PLAYING;
+    boolean again = dir < 0 && playing && android.os.SystemClock.elapsedRealtime() - saidAt > 4000; // like a music track
+    int to = again ? pos : Math.max(0, pos + dir);
+    if (to >= points.size()) { stopAll(); return; }
+    pos = to;
+    if (playing) { tts.stop(); speak(); } else { meta(); setState(state, null); }
   }
 
   private boolean takeFocus() {
     if (focus == null) focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
         .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-        .setOnAudioFocusChangeListener(ch -> main.post(() -> { if (ch < 0 && state == PlaybackStateCompat.STATE_PLAYING) pause(); })).build();
+        .setOnAudioFocusChangeListener(ch -> main.post(() -> {
+          if (ch == AudioManager.AUDIOFOCUS_GAIN) { if (held && !claudeShown) speakFromStart(); return; }
+          if (state != PlaybackStateCompat.STATE_PLAYING || claudeShown) { if (ch == AudioManager.AUDIOFOCUS_LOSS) held = false; return; }
+          if (ch == AudioManager.AUDIOFOCUS_LOSS) { pause(); return; }
+          tts.stop(); held = true; setState(PlaybackStateCompat.STATE_PAUSED, null);
+        })).build();
     return am.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
   }
 
   private void meta() {
-    String sec = ""; for (int i = 0; i < sectionStart.size(); i++) if (sectionStart.get(i) <= pos) sec = sectionTitle.get(i);
+    if (pos >= points.size()) return;
     session.setMetadata(new MediaMetadataCompat.Builder()
-        .putString(MediaMetadataCompat.METADATA_KEY_TITLE, sec)
-        .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Kookaburra")
+        .putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, BRIEFING)
+        .putString(MediaMetadataCompat.METADATA_KEY_TITLE, points.get(pos).title)
+        .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, pos + 1 + " of " + points.size())
+        .putLong(MediaMetadataCompat.METADATA_KEY_TRACK_NUMBER, pos + 1).putLong(MediaMetadataCompat.METADATA_KEY_NUM_TRACKS, points.size())
         .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, brief == null ? "" : brief.dayTitle)
-        .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_SUBTITLE, pos < lines.size() ? lines.get(pos) : "")
         .putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, art).build());
   }
 
@@ -356,7 +364,8 @@ public class BriefingService extends MediaBrowserServiceCompat {
     PlaybackStateCompat.Builder b = new PlaybackStateCompat.Builder()
         .setActions(PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PAUSE | PlaybackStateCompat.ACTION_PLAY_PAUSE
             | PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID | PlaybackStateCompat.ACTION_PLAY_FROM_SEARCH | PlaybackStateCompat.ACTION_STOP
-            | PlaybackStateCompat.ACTION_SKIP_TO_NEXT | PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS)
+            | PlaybackStateCompat.ACTION_SKIP_TO_NEXT | PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS | PlaybackStateCompat.ACTION_SKIP_TO_QUEUE_ITEM)
+        .setActiveQueueItemId(points.isEmpty() ? MediaSessionCompat.QueueItem.UNKNOWN_ID : pos)
         .setState(st, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, 1f);
     if (error != null) b.setErrorMessage(PlaybackStateCompat.ERROR_CODE_APP_ERROR, error);
     session.setPlaybackState(b.build());

@@ -184,13 +184,6 @@ class SimulatedPhone(private val scope: CoroutineScope, private val now: () -> L
             return false
         }
         when (node.source) {
-            Control.SEND -> {
-                sent += draft
-                draft = ""
-                answered = false
-                show(Screen.CHAT)
-                later(answerTime) { answered = true }
-            }
             Control.BANNER -> if (rejectResume) return false else resumeVoice()
             Control.END -> hangUp()
             Control.VOICE -> {
@@ -206,20 +199,6 @@ class SimulatedPhone(private val scope: CoroutineScope, private val now: () -> L
             }
             else -> throw AssertionError("pressed the wrong thing: '${node.text}' '${node.label}'")
         }
-        return true
-    }
-
-    /** What is in the message box, and what was sent. */
-    private var draft = ""
-    var sent = mutableListOf<String>()
-        private set
-    var answerTime = 2000L
-    private var answered = true
-
-    override fun type(node: UiNode, text: String): Boolean {
-        if (node.source != Control.BOX) throw AssertionError("wrote in the wrong place")
-        if (screen != Screen.NEW_CHAT) throw AssertionError("wrote in an old chat")
-        draft = text
         return true
     }
 
@@ -240,7 +219,7 @@ class SimulatedPhone(private val scope: CoroutineScope, private val now: () -> L
         keptAwake = on
     }
 
-    private enum class Control { BANNER, END, VOICE, SESSION, BOX, SEND }
+    private enum class Control { BANNER, END, VOICE, SESSION }
 
     override fun claudeScreen(): ClaudeScreen {
         screenReads++
@@ -255,24 +234,12 @@ class SimulatedPhone(private val scope: CoroutineScope, private val now: () -> L
         val quote = "Earlier you said Claude showed \"$BANNER\" and then asked for an unlock, with or without music"
         root.add(UiNode(quote, clickable = true, left = 54, top = 500, right = 1026, bottom = 700))
         root.add(UiNode("Claude keeps listening until you stop", left = 54, top = 720, right = 1026, bottom = 800))
-        if (screen == Screen.CHAT && answered) root.add(UiNode(label = "Copy message", left = 54, top = 820, right = 120, bottom = 880))
+        if (screen == Screen.CHAT) root.add(UiNode(label = "Copy message", left = 54, top = 820, right = 120, bottom = 880))
         if (screen == Screen.NEW_CHAT) {
-            root.add(
-                UiNode(
-                    draft, label = "Ask Claude", editable = true,
-                    left = 54, top = 2050, right = 1026, bottom = 2180, source = Control.BOX,
-                ),
-            )
+            root.add(UiNode(label = "Ask Claude"))
             root.add(UiNode(label = "Incognito chat"))
         }
-        if (draft.isNotEmpty() && screen == Screen.NEW_CHAT) {
-            root.add(
-                UiNode(
-                    label = "Send message", clickable = true,
-                    left = 900, top = 2200, right = 1020, bottom = 2320, source = Control.SEND,
-                ),
-            )
-        } else if (screen == Screen.NEW_CHAT || screen == Screen.CHAT) root.addChatControls()
+        if (screen == Screen.NEW_CHAT || screen == Screen.CHAT) root.addChatControls()
         else root.addVoiceMode(paused = screen == Screen.PAUSED)
         return ClaudeScreen(listOf(root))
     }

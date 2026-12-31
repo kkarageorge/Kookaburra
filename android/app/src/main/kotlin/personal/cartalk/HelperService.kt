@@ -7,7 +7,6 @@ import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Build
-import android.os.Bundle
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
@@ -100,7 +99,6 @@ class HelperService : AccessibilityService() {
                 label = node.contentDescription?.toString().orEmpty(),
                 clickable = node.isClickable,
                 enabled = node.isEnabled,
-                editable = node.isEditable,
                 left = at.left,
                 top = at.top,
                 right = at.right,
@@ -120,15 +118,6 @@ class HelperService : AccessibilityService() {
 
     fun press(node: UiNode): Boolean =
         (node.source as? AccessibilityNodeInfo)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
-
-    /** Writes the briefing in Claude's message box. Only [personal.cartalk.core.Talk] asks for it, in a new chat. */
-    fun type(node: UiNode, text: String): Boolean {
-        val box = node.source as? AccessibilityNodeInfo ?: return false
-        if (!box.refresh() || !box.isClaude || !box.isEditable) return false
-        val what = Bundle()
-        what.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
-        return box.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, what)
-    }
 
     /** Gestures are global. Confirm the target still belongs to the active Claude window immediately before tapping. */
     fun touch(node: UiNode): Boolean {

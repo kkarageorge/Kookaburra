@@ -742,42 +742,4 @@ class TalkTest {
         assertEquals(0, phone.taps)
         assertEquals(Screen.PAUSED, phone.screen)
     }
-
-    @Test fun `the briefing is sent once in a new chat, then voice mode starts there`() = drive {
-        phone.show(Screen.CHAT)
-        talk.start(fresh = true, message = "Here is the briefing")
-        pass(15000)
-        assertTrue(talking)
-        assertTrue(talk.state.value.briefing)
-        assertEquals(listOf("Here is the briefing"), phone.sent)
-        assertEquals(Screen.CHAT, phone.voiceStartedFrom)
-    }
-
-    @Test fun `voice mode waits until Claude has answered the briefing`() = drive {
-        phone.answerTime = 12000
-        talk.start(fresh = true, message = "Here is the briefing")
-        pass(11000)
-        assertEquals(1, phone.sent.size)
-        assertEquals(0, phone.voicePresses)
-        pass(12000)
-        assertTrue(talking)
-    }
-
-    @Test fun `nothing is written if the new chat never opens`() = drive {
-        phone.show(Screen.CHAT)
-        phone.loadTime = 90000
-        talk.start(fresh = true, message = "Here is the briefing")
-        pass(50000)
-        assertEquals(Phase.PROBLEM, phase)
-        assertEquals(0, phone.sent.size)
-    }
-
-    @Test fun `stop before the briefing is sent sends nothing`() = drive {
-        talk.start(fresh = true, message = "Here is the briefing")
-        pass(500)
-        talk.stop()
-        pass(20000)
-        assertEquals(0, phone.sent.size)
-        assertFalse(phone.microphoneOpen)
-    }
 }
