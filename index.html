@@ -202,6 +202,7 @@ main section.panel,#side{position:relative;flex:0 0 100%;box-sizing:border-box;s
 }
 #kb-upd{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:70;display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:8px;background:#0F6CBD;color:#fff;font-size:15px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
 #kb-upd[hidden]{display:none}#kb-upd span{flex:1}#kb-upd button{font:inherit;font-weight:600;min-height:40px;padding:0 14px;border:0;border-radius:6px;background:#fff;color:#0F6CBD;cursor:pointer}
+#pm-drawer .pm-head{position:sticky;top:0;z-index:2;background:var(--panel);flex:none}
 </style></head>
 <body>
 <header id="bar"><button type="button" id="pm-btn" aria-label="Menu" aria-expanded="false" aria-controls="pm-drawer" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><img class="logo" src="icons/icon-192.png" width="34" height="34" alt="Kookaburra"><span class="bt">Kookaburra</span><span class="hd" id="hd"></span><span class="stamp" id="stamp"></span></header>
@@ -252,6 +253,8 @@ const dayLabel=iso=>{try{const d=new Date(iso+'T00:00:00');if(isNaN(d))return is
 const asOf=v=>{const t=str(v&&v.asof);if(!t)return '';return 'As of '+(v.date&&v.date!==TODAY?dayLabel(v.date)+' ':'')+t};
 
 /* ---------- data, cleaned so one bad row can't blank the page ---------- */
+/* 1-Jan: the phone's Back button closes the menu or a reply panel instead of leaving the app (the APK's Back goes back in the page's history). */
+let kbPop=false;function kbLayer(n,on){try{const st=history.state&&history.state.kb;if(on){if(st!==n){if(st)history.replaceState({kb:n},'');else history.pushState({kb:n},'')}}else if(st===n&&!kbPop)history.back()}catch(e){}}
 const HOSTED=!!window.platypus;            /* true on the installed app (GitHub Pages + Supabase), false inside Claude */
 const C=n=>HOSTED?'kb-'+n:n;              /* collection names: kb-done, kb-inbox, kb-stats, kb-priorities, kb-briefing on the app */
 let D={};
@@ -341,7 +344,7 @@ const rowHTML=(key,x,opt)=>{const isDone=!!opt.done;
  const cb=opt.tick?`<input type="checkbox" class="cb" data-tick="${esc(opt.tick)}" data-src="${opt.src}" ${isDone?'checked':''} aria-label="Done: ${esc(x.t)}">`:/^https:\/\//.test(x.img||'')?`<img class="thumb" src="${esc(x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">`:'<span></span>';
  const facts=Array.isArray(x.facts)&&x.facts.length?`<dl class="facts">${x.facts.filter(f=>f&&f.k!=null).slice(0,8).map(f=>`<div${f.strong?' class="st1"':''}><dt>${esc(str(f.k))}</dt><dd>${esc(str(f.v))}</dd></div>`).join('')}</dl>`:'';
  const meta=[x.tag?`<span class="tag ${esc(x.tag)}">${esc(x.tag)}</span>`:'',isDone&&done[opt.tick]?`<span class="when">${esc(when(done[opt.tick].at))}</span>`:'',sent[x.id]?`<span class="sent">${esc(sent[x.id])}</span>`:'',opt.link||''].join('');
- return `${cb}<div class="tx" data-open="${esc(key)}"><b>${opt.rank?`<span class="rk">${esc(opt.rank)}</span>`:''}${esc(x.t)}</b>${x.d?`<small>${esc(x.d)}</small>`:''}${facts}<div class="meta">${meta}</div></div>${tellBtn(key,x.t)}`};
+ return `${cb}<div class="tx" data-open="${esc(key)}"><b>${opt.rank?`<span class="rk">${esc(opt.rank)}</span>`:''}${esc(x.t)}</b>${x.d?`<small>${esc(x.d).replace(/ · /g,'\u00a0· ')}</small>`:''}${facts}<div class="meta">${meta}</div></div>${tellBtn(key,x.t)}`};
 
 const today=()=>new Date().toLocaleDateString('en-CA');
 const skipped=id=>{const v=skip[id];return !!v&&(v.dismissed||(v.snooze&&v.snooze>today()))};
@@ -454,7 +457,7 @@ function pmSettings(){const A=window.KookaburraAndroid,out=[],call=f=>()=>{pmClo
  if(A&&A.claudeSetup)out.push(['Claude in the Car',call('claudeSetup')]);
  if(document.getElementById('pl-acct'))out.push(['Sign out',()=>{const x=document.getElementById('pl-acct');if(x)x.click()}]);
  return out}
-const MINE='kookaburra-v32';window.kbMine=MINE;
+const MINE='kookaburra-v33';window.kbMine=MINE;
 const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
 const verLine=()=>{const v=appVer();return v?'App version '+v:HOSTED&&/\d+$/.test(MINE)?'Version '+MINE.match(/\d+$/)[0]:''};
 let updT=0;
@@ -468,9 +471,10 @@ async function checkUpdates(){const o=$('pm-out'),b=$('pm-upd');if(!o||b.disable
  const app=window.KookaburraAndroid;
  if(app&&app.checkForUpdates){try{app.checkForUpdates()}catch(e){updDone('Couldn\'t check. Try again.')}return}
  updDone('You\'re up to date'+(verLine()?' · '+verLine():''))}
-function pmOpen(){markTab();pmBuild();pmDr.classList.add('open');pmVeil.classList.add('open');pmDr.setAttribute('aria-hidden','false');pmBtn.setAttribute('aria-expanded','true');
+function pmOpen(){markTab();pmBuild();kbLayer('menu',true);pmDr.classList.add('open');pmVeil.classList.add('open');pmDr.setAttribute('aria-hidden','false');pmBtn.setAttribute('aria-expanded','true');
  const f=pmDr.querySelector('.pm-it[aria-current="true"]')||pmDr.querySelector('.pm-it');if(f)f.focus({preventScroll:true})}
-function pmClose(){pmDr.classList.remove('open');pmVeil.classList.remove('open');pmDr.setAttribute('aria-hidden','true');pmBtn.setAttribute('aria-expanded','false')}
+function pmClose(){if(pmDr.classList.contains('open'))kbLayer('menu',false);pmDr.classList.remove('open');pmVeil.classList.remove('open');pmDr.setAttribute('aria-hidden','true');pmBtn.setAttribute('aria-expanded','false')}
+window.kbPmOpen=()=>pmDr.classList.contains('open');window.kbPmClose=()=>pmClose();
 pmBtn.onclick=()=>pmDr.classList.contains('open')?pmClose():pmOpen();pmVeil.onclick=pmClose;
 addEventListener('keydown',e=>{if(e.key==='Escape'&&pmDr.classList.contains('open'))pmClose()});
 addEventListener('scroll',()=>markTab(),{passive:true});
@@ -501,7 +505,8 @@ const askEl=document.createElement('div');askEl.className='ask';
 askEl.innerHTML='<div class="skp" id="ask-skp"><button type="button" class="btn" data-skip="dismiss">Dismiss</button><span>Snooze</span><button type="button" class="btn" data-skip="1">Tomorrow</button><button type="button" class="btn" data-skip="7">A week</button></div><label for="ask-txt">Tell Claude what to do about this. It goes to your main Claude chat with the item.</label><textarea id="ask-txt" placeholder="For example: draft a reply for me"></textarea><div class="row"><button type="button" class="btn primary" id="ask-send">Send to Claude</button><button type="button" class="btn" id="ask-copy" hidden>Copy</button><button type="button" class="btn" id="ask-close">Close</button><span class="out" id="ask-out" role="status"></span></div>';
 const ta=askEl.querySelector('#ask-txt'),aout=askEl.querySelector('#ask-out'),acopy=askEl.querySelector('#ask-copy'),asend=askEl.querySelector('#ask-send');
 const say=t=>{aout.textContent=t};const askSkp=askEl.querySelector('#ask-skp');
-const toggle=(key,typing)=>{openKey=openKey===key?'':key;ta.value='';say('');acopy.hidden=true;asend.disabled=false;draw();if(openKey&&askEl.parentNode)try{askEl.parentNode.scrollIntoView({block:'nearest',inline:'nearest'})}catch(e){}if(openKey&&typing){ta.focus()}};
+const toggle=(key,typing)=>{openKey=openKey===key?'':key;ta.value='';say('');acopy.hidden=true;asend.disabled=false;draw();if(openKey&&askEl.parentNode)try{askEl.parentNode.scrollIntoView({block:'nearest',inline:'nearest'})}catch(e){}if(openKey&&typing){ta.focus()}kbLayer('ask',!!openKey)};
+window.kbAskOpen=()=>!!openKey;window.kbAskClose=()=>toggle(openKey);
 const textFor=(e,ins)=>`Daily briefing ${D.date}, ${e.section}: "${e.t}" (item ${e.id}). ${ins}`;
 const copyNow=(e,ins,lead)=>{const t=textFor(e,ins);const shown=()=>{acopy.hidden=false;ta.value=t;ta.focus();ta.select();say(lead+' Copy the text in the box and paste it in your Claude chat.')};try{navigator.clipboard.writeText(t).then(()=>say(lead+' Your note is copied, so paste it in your Claude chat.'),shown)}catch(err){shown()}};
 async function send(){
@@ -598,5 +603,7 @@ const show=()=>{if(bar)return;bar=document.createElement('div');bar.id='kb-upd';
  bar.querySelector('button').onclick=async()=>{bar.querySelector('span').textContent='Updating…';try{const g=await navigator.serviceWorker?.getRegistration();await g?.update()}catch(e){}setTimeout(()=>location.reload(),600)}};
 const chk=async()=>{if(Date.now()-last<60000)return;last=Date.now();try{const r=await fetch('sw.js?t='+Date.now(),{cache:'no-store'}),m=(await r.text()).match(/CACHE="([^"]+)"/);if(m&&m[1]!==MINE)show()}catch(e){}};
 setTimeout(chk,4000);setInterval(chk,600000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()})})();
+
+addEventListener('popstate',()=>{kbPop=true;try{if(window.kbPmOpen&&window.kbPmOpen())window.kbPmClose();else if(window.kbAskOpen&&window.kbAskOpen())window.kbAskClose()}catch(e){}finally{kbPop=false}});
 </script>
 </body></html>
