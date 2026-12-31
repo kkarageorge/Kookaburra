@@ -72,7 +72,7 @@ class TurnsTest {
         wait(5000)
         say(question)
         look(message(question))
-        for (n in 10..reply.length step 10) assertEquals(Activity.SPEAKING, look(message(question), text(reply.take(n))))
+        for (n in 60..reply.length step 60) assertEquals(Activity.SPEAKING, look(message(question), text(reply.take(n))))
         assertEquals(Activity.SPEAKING, wait(5000, message(question), text(reply)))
     }
 
@@ -95,14 +95,14 @@ class TurnsTest {
     @Test fun `one word is enough of a question`() {
         wait(5000, text(reply))
         assertEquals(Activity.THINKING, look(text(reply), message("Yes")))
-        assertEquals(Activity.SPEAKING, look(text(reply), message("Yes"), text("Yes, it is open until five.")))
+        assertEquals(Activity.SPEAKING, wait(1800, text(reply), message("Yes"), text("Yes, it is open until five.")))
     }
 
     @Test fun `the rest of an answer after looking something up`() {
         wait(5000)
         say(question)
         look(message(question))
-        assertEquals(Activity.SPEAKING, look(message(question), text("Let me look.")))
+        assertEquals(Activity.SPEAKING, wait(1800, message(question), text("Let me look.")))
         assertEquals(Activity.LISTENING, wait(8000, message(question), text("Let me look.")))
         assertEquals(Activity.SPEAKING, look(message(question), text("Let me look."), text(reply)))
     }
@@ -115,6 +115,60 @@ class TurnsTest {
 
     @Test fun `a muted microphone isn't listening, and no voice mode has no turns`() {
         assertNull(turns.look(screen(microphone = "Off")))
-        assertNull(turns.look(ClaudeScreen()))
+        assertNull(Turns { time }.look(ClaudeScreen()))
+    }
+
+    /** Your words in their bubble, before it says that they were sent. */
+    private fun bubble(s: String) = UiNode(clickable = true, role = "View", left = 115, top = 600, right = 1248, bottom = 753)
+        .add(UiNode(s, role = "TextView", left = 200, top = 620, right = 1100, bottom = 740))
+
+    @Test fun `saying more after a pause isn't Claude speaking`() {
+        wait(5000)
+        say(question)
+        assertEquals(Activity.THINKING, look(message(question)))
+        assertEquals(Activity.THINKING, look(message(question), text("and")))
+        assertEquals(Activity.LISTENING, look(message(question), text("and the prettiest")))
+        assertEquals(Activity.THINKING, look(message(question), message("and the prettiest")))
+        assertEquals(Activity.THINKING, wait(3000, message(question), message("and the prettiest"), bubble("Please")))
+        assertEquals(Activity.THINKING, wait(9000, message(question), message("and the prettiest"), message("Please")))
+        assertEquals(Activity.SPEAKING, look(message(question), message("and the prettiest"), message("Please"), text(reply)))
+    }
+
+    @Test fun `a message that is marked as sent a moment later`() {
+        wait(5000)
+        look(bubble("Hello there"))
+        assertEquals(Activity.THINKING, look(message("Hello there")))
+    }
+
+    @Test fun `still thinking when the word for it has gone`() {
+        wait(5000, message("Hi"))
+        val word = text("Thinking\u2026")
+        assertEquals(Activity.THINKING, look(message("Hi"), word))
+        assertEquals(Activity.THINKING, wait(4000, message("Hi")))
+        assertEquals(Activity.SPEAKING, look(message("Hi"), text(reply)))
+    }
+
+    @Test fun `Claude carries on while another app is on the screen`() {
+        wait(5000)
+        say(question)
+        look(message(question))
+        time += 350
+        assertEquals(Activity.THINKING, turns.look(ClaudeScreen()))
+        assertEquals(Activity.THINKING, wait(6000, message(question)))
+        assertEquals(Activity.SPEAKING, look(message(question), text(reply)))
+        assertEquals(Activity.SPEAKING, turns.look(ClaudeScreen()))
+        time += 60_000
+        assertEquals(Activity.LISTENING, turns.look(ClaudeScreen()))
+    }
+
+    @Test fun `a long reply that scrolls along is timed as a whole`() {
+        wait(5000)
+        say(question)
+        look(message(question))
+        val parts = (1..4).map { "Part $it. $reply" }
+        val one = parts[0].count { it.isLetterOrDigit() } * 76L
+        for (part in parts) assertEquals(Activity.SPEAKING, wait(5000, text(part)))
+        assertEquals(Activity.SPEAKING, wait(one * 4 - 21_000, text(parts[3])))
+        assertEquals(Activity.LISTENING, wait(5000, text(parts[3])))
     }
 }

@@ -4,7 +4,8 @@ import java.util.Locale
 
 /**
  * Notes how voice mode's screen changes, to find out how Claude shows that it is thinking or speaking. It never holds
- * what is said: a text is written down only if it is short and made up entirely of [WORDS]. Of anything else only the
+ * what is said: a control's name is written down only if it is short and made up entirely of [WORDS], and a text only if it
+ * is one of [STATUS]. A single word that you say, such as "stop", can be a control's name too. Of anything else only the
  * kind of element, its place and a rough length are kept.
  */
 class VoiceNotes(private val now: () -> Long, private val log: (String) -> Unit) {
@@ -38,7 +39,7 @@ class VoiceNotes(private val now: () -> Long, private val log: (String) -> Unit)
 
     private fun describe(node: UiNode): String? {
         val said = listOf("text" to node.text, "label" to node.label, "state" to node.state)
-            .filter { it.second.isNotBlank() }.map { (kind, s) -> "$kind ${safe(s)}" }
+            .filter { it.second.isNotBlank() }.map { (kind, s) -> "$kind ${safe(s, WORDS.takeIf { kind != "text" })}" }
         if (said.isEmpty() && !node.clickable) return null
         // Messages scroll and grow, so only a control's exact place is worth noting.
         val place = if (node.clickable) "${node.left},${node.top} ${node.width}x${node.height}" else ""
@@ -51,21 +52,27 @@ class VoiceNotes(private val now: () -> Long, private val log: (String) -> Unit)
         const val MAX = 250
 
         private val WORDS = (
-            "a active again ahead and answer app audio by call chat claude claude's click close connected connecting " +
-                "conversation dismiss done double end ended error finished for getting go hands-free hear hold in " +
-                "interrupt is it just listen listening live looking loading microphone mic mode model moment mute " +
-                "muted now off on one open output pause paused playing press processing push ready reconnecting " +
+            "a active again ahead and animation answer app audio avatar bad by call chat claude claude's click close connected connecting " +
+                "conversation copy dismiss done double end ended error finished for generating getting go good hands-free icon hear hold in " +
+                "interrupt is it just listen listening live logo looking loading message microphone more mic mode model moment mute " +
+                "muted now off on one open options output pause paused playing press processing push read ready reconnecting " +
                 "recording release replying responding response resume retry say search searching selected send " +
-                "settings something speak speaking speaker start started starting still stop stopped talk talking tap " +
+                "settings share something speak speaking speaker start started starting still stop stopped talk talking tap " +
                 "the thinking to transcribing transcript try turn typing unmute unmuted up using voice wait waiting " +
                 "web while with working writing you your"
             ).split(" ").toSet()
 
+        private val STATUS = (
+            "thinking listening speaking searching connecting reconnecting responding processing transcribing paused muted"
+            ).split(" ").toSet()
+
         /** The text itself if it can only be a control or a status, otherwise a rough length. */
-        fun safe(s: String): String {
+        fun safe(s: String, names: Set<String>? = WORDS): String {
             val words = s.lowercase(Locale.ROOT).replace('\u2019', '\'')
                 .split(Regex("[^a-z'\\-]+")).filter { it.isNotEmpty() }
-            val plain = s.none { it.isDigit() } && s.length <= 40 && words.size in 1..5 && words.all { it in WORDS }
+            val known =
+                if (names == null) words.size == 1 && words[0] in STATUS else words.size in 1..5 && words.all { it in names }
+            val plain = s.none { it.isDigit() } && s.length <= 40 && known
             return when {
                 plain -> "\"${words.joinToString(" ")}\""
                 s.length <= 20 -> "(short)"
