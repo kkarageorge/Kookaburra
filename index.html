@@ -414,6 +414,8 @@ function pmBuild(){pmDr.textContent='';
   b.setAttribute('aria-current',String(id===tabAt));
   b.onclick=()=>{pmClose();goTo(id)};
   pmDr.append(b)}
+ if(window.KookaburraAndroid&&window.KookaburraAndroid.claudeSetup){const c=document.createElement('button');c.type='button';c.className='pm-it';c.textContent='Claude in the Car';
+  c.onclick=()=>{pmClose();try{window.KookaburraAndroid.claudeSetup()}catch(e){}};pmDr.append(c)}
  if(HOSTED||window.KookaburraAndroid){const u=document.createElement('div');u.className='pm-upd';
   const b=document.createElement('button');b.type='button';b.className='pm-it';b.id='pm-upd';
   b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg><span>Check for updates</span>';
@@ -422,7 +424,7 @@ function pmBuild(){pmDr.textContent='';
   if(document.getElementById('pl-acct')){const so=document.createElement('button');so.type='button';so.className='pm-it pm-so';so.textContent='Sign out';
    so.onclick=()=>{const x=document.getElementById('pl-acct');if(x)x.click()};u.append(so)}
   pmDr.append(u)}}
-const MINE='kookaburra-v25';
+const MINE='kookaburra-v26';
 const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
 const verLine=()=>{const v=appVer();return v?'App version '+v:HOSTED&&/\d+$/.test(MINE)?'Version '+MINE.match(/\d+$/)[0]:''};
 let updT=0;
