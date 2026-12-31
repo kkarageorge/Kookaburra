@@ -60,7 +60,7 @@ ul.rows{list-style:none;margin:0;padding:0}
 .tx{padding-top:9px;cursor:pointer}
 .tx b{display:block;font-size:16px;line-height:1.4;font-weight:400}
 .pr .tx b{font-weight:600}
-.tx small{display:block;color:var(--muted);font-size:14px;line-height:1.45;margin-top:2px}
+.thumb.sm{width:36px;height:50px;margin:0;flex:none}.dl li>div{flex:1;min-width:0}.sx:not(:empty){border-top:1px solid var(--div)}.thumb{width:44px;height:61px;object-fit:cover;border-radius:3px;margin-top:9px;background:var(--chip)}.facts{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin:6px 0 0;font-size:13px;color:var(--muted)}.facts div{display:flex;gap:6px}.facts dt{margin:0}.facts dd{margin:0;color:var(--fg)}.facts .st1 dt,.facts .st1 dd{font-weight:700;color:var(--fg)}.tx small{display:block;color:var(--muted);font-size:14px;line-height:1.45;margin-top:2px}
 .meta{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:4px;font-size:13px}
 .meta:empty{display:none}
 .tag{font-weight:600;border-radius:999px;padding:0 8px;background:var(--chip);color:var(--fg)}
@@ -315,9 +315,10 @@ function patch(ul,rows){
   if(ul.children[i]!==li)ul.insertBefore(li,ul.children[i]||null)});
 }
 const rowHTML=(key,x,opt)=>{const isDone=!!opt.done;
- const cb=opt.tick?`<input type="checkbox" class="cb" data-tick="${esc(opt.tick)}" data-src="${opt.src}" ${isDone?'checked':''} aria-label="Done: ${esc(x.t)}">`:'<span></span>';
+ const cb=opt.tick?`<input type="checkbox" class="cb" data-tick="${esc(opt.tick)}" data-src="${opt.src}" ${isDone?'checked':''} aria-label="Done: ${esc(x.t)}">`:/^https:\/\//.test(x.img||'')?`<img class="thumb" src="${esc(x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">`:'<span></span>';
+ const facts=Array.isArray(x.facts)&&x.facts.length?`<dl class="facts">${x.facts.filter(f=>f&&f.k!=null).slice(0,8).map(f=>`<div${f.strong?' class="st1"':''}><dt>${esc(str(f.k))}</dt><dd>${esc(str(f.v))}</dd></div>`).join('')}</dl>`:'';
  const meta=[x.tag?`<span class="tag ${esc(x.tag)}">${esc(x.tag)}</span>`:'',isDone&&done[opt.tick]?`<span class="when">${esc(when(done[opt.tick].at))}</span>`:'',sent[x.id]?`<span class="sent">${esc(sent[x.id])}</span>`:'',opt.link||''].join('');
- return `${cb}<div class="tx" data-open="${esc(key)}"><b>${opt.rank?`<span class="rk">${esc(opt.rank)}</span>`:''}${esc(x.t)}</b>${x.d?`<small>${esc(x.d)}</small>`:''}<div class="meta">${meta}</div></div>${tellBtn(key,x.t)}`};
+ return `${cb}<div class="tx" data-open="${esc(key)}"><b>${opt.rank?`<span class="rk">${esc(opt.rank)}</span>`:''}${esc(x.t)}</b>${x.d?`<small>${esc(x.d)}</small>`:''}${facts}<div class="meta">${meta}</div></div>${tellBtn(key,x.t)}`};
 
 const today=()=>new Date().toLocaleDateString('en-CA');
 const skipped=id=>{const v=skip[id];return !!v&&(v.dismissed||(v.snooze&&v.snooze>today()))};
@@ -350,9 +351,9 @@ function tileBlocks(id,lines,part){if(!lines.length)return'';const groups=[];lin
  return (part==='first'?groups.slice(0,1):part==='rest'?groups.slice(1):groups).map(g=>{const n=g.items.length,cols=n===4?4:n>=3?3:Math.max(n,1),op=openTile[id];
   const tiles=g.items.map(([l,li])=>{const ch=change(l)||'<em></em>',dt=arr(l.detail).length>0,o=dt&&op===li;return `<div${dt?` class="tap${o?' on':''}" role="button" tabindex="0" data-tile="${esc(id)}:${li}" aria-expanded="${o}" aria-label="${esc(l.label)}: ${esc(String(l.value))}. ${o?'Hide':'Show'} the list"`:''}><span>${esc(l.label)}</span><b>${esc(fmtVal(l.value))}</b>${ch.includes('<i>')?ch:ch+'<i></i>'}<u>${spark(l.spark)}</u></div>`}).join('');
   const mine=g.items.some(([,li])=>li===op);
-  return `${g.s?`<h3 class="ssec">${esc(g.s)}</h3>`:''}<div class="st${n===4?' n4':''}" style="--n:${cols}">${tiles}</div>${mine?tileList(id,lines):''}`}).join('')}
+  return `${g.s?`<h3 class="ssec">${esc(g.s)}</h3>`:''}<div class="st${n===4?' n4':''}" style="--n:${cols}">${tiles}</div>${mine?tileList(id,lines):''}${part==='rest'?`<ul class="rows sx" data-sec="${esc(g.s)}"></ul>`:''}`}).join('')}
 function tileList(id,lines){const li=openTile[id];if(li==null||!lines[li]||!arr(lines[li].detail).length)return'';const l=lines[li];
- const rows=arr(l.detail).slice(0,20).filter(x=>x&&(x.t||x.amount)).map(x=>`<li><div><b>${esc(str(x.t))}</b><small>${esc([str(x.date),str(x.account)].filter(Boolean).join(' · '))}</small>${/^https:\/\//.test(x.link||'')?`<a class="lnk" href="${esc(x.link)}" target="_blank" rel="noopener">${esc(str(x.linkText)||'Open')}</a>`:''}</div><span class="amt">${esc(str(x.amount))}</span></li>`).join('');
+ const rows=arr(l.detail).slice(0,20).filter(x=>x&&(x.t||x.amount)).map(x=>`<li>${/^https:\/\//.test(x.img||'')?`<img class="thumb sm" src="${esc(x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<div><b>${esc(str(x.t))}</b><small>${esc([str(x.date),str(x.account)].filter(Boolean).join(' · '))}</small>${/^https:\/\//.test(x.link||'')?`<a class="lnk" href="${esc(x.link)}" target="_blank" rel="noopener">${esc(str(x.linkText)||'Open')}</a>`:''}</div><span class="amt">${esc(str(x.amount))}</span></li>`).join('');
  return `<div class="dl"><h3>${esc(str(l.label))}</h3><ul>${rows}</ul>${l.more?`<p>${esc(str(l.more))}</p>`:''}</div>`}
 function tileTap(t){const [id,i]=t.dataset.tile.split(':');openTile[id]=openTile[id]===Number(i)?null:Number(i);safe('projects',drawSide);const n=document.querySelector(`[data-tile="${t.dataset.tile}"]`);if(n)n.focus({preventScroll:true})}
 document.addEventListener('click',ev=>{const t=ev.target.closest('[data-tile]');if(t){ev.stopPropagation();tileTap(t)}},true);
@@ -369,11 +370,11 @@ function drawSide(){
   const sh=sec.querySelector('.sh');if(sh._h!==head){sh.innerHTML=head;sh._h=head}
   const sh2=sec.querySelector('.sh2'),rest=tileBlocks(id,lines,'rest');if(sh2._h!==rest){sh2.innerHTML=rest;sh2._h=rest}
   const ul=sec.querySelector('ul.rows');
-  const okL=u=>/^https:\/\//.test(u||''),rows=[];let lastG='';
-  arr(v.items).filter(x=>x&&x.t).slice(0,8).forEach((x,j)=>{const g=str(x.group)||'Details';if(g&&g!==lastG)rows.push({key:'g:'+id+':'+g,nocb:true,cls:'grp',html:`<h3>${esc(g)}</h3>`});lastG=g||lastG;
-   const iid=x.id?String(x.id):id+'-'+j,key='s:'+id+':'+iid,e={id:iid,t:str(x.t),d:str(x.d),tag:x.tag?str(x.tag):'',section:str(v.title||id)+(g?' ('+g+')':'')};reg.set(key,e);
-   rows.push({key,nocb:true,cls:'info',html:rowHTML(key,e,{link:okL(x.link)?`<a class="lnk" href="${esc(x.link)}" target="_blank" rel="noopener">${esc(str(x.linkText)||'Open')}</a>`:''})})});
-  patch(ul,rows);ul.style.borderTop=rows.length&&n?'1px solid var(--div)':'';
+  const okL=u=>/^https:\/\//.test(u||''),rows=[],sxs=[...sec.querySelectorAll('ul.sx')],sxRows=new Map(sxs.map(u=>[u.dataset.sec,[]])),lastG=new Map();
+  arr(v.items).filter(x=>x&&x.t).slice(0,16).forEach((x,j)=>{const sn=str(x.section),tgt=sxRows.has(sn)?sxRows.get(sn):rows;if(tgt===rows&&rows.filter(r=>r.cls==='info').length>=8)return;const g=str(x.group)||(tgt===rows?'Details':'');if(g&&g!==lastG.get(tgt))tgt.push({key:'g:'+id+':'+sn+':'+g,nocb:true,cls:'grp',html:`<h3>${esc(g)}</h3>`});if(g)lastG.set(tgt,g);
+   const iid=x.id?String(x.id):id+'-'+j,key='s:'+id+':'+iid,e={id:iid,t:str(x.t),d:str(x.d),tag:x.tag?str(x.tag):'',img:okL(x.img)?x.img:'',facts:Array.isArray(x.facts)?x.facts:null,section:str(v.title||id)+(g?' ('+g+')':'')};reg.set(key,e);
+   tgt.push({key,nocb:true,cls:'info',html:rowHTML(key,e,{link:okL(x.link)?`<a class="lnk" href="${esc(x.link)}" target="_blank" rel="noopener">${esc(str(x.linkText)||'Open')}</a>`:''})})});
+  patch(ul,rows);sxs.forEach(u=>patch(u,sxRows.get(u.dataset.sec)));ul.style.borderTop=rows.length&&n?'1px solid var(--div)':'';
   const nt=sec.querySelector('.ovn'),nh=(v.note?esc(str(v.note)):'')+(okL(v.link)?`${v.note?' ':''}<a class="lnk" href="${esc(v.link)}" target="_blank" rel="noopener"${appOk(v.appLink)?` data-app="${esc(v.appLink)}"`:''}>${esc(str(v.linkText)||'Open')}</a>`:'');if(nt._h!==nh){nt.innerHTML=nh;nt._h=nh}nt.hidden=!nh;
   if(box.children[i]!==sec)box.insertBefore(sec,box.children[i]||null)});
 }
@@ -424,7 +425,7 @@ function pmBuild(){pmDr.textContent='';
   if(document.getElementById('pl-acct')){const so=document.createElement('button');so.type='button';so.className='pm-it pm-so';so.textContent='Sign out';
    so.onclick=()=>{const x=document.getElementById('pl-acct');if(x)x.click()};u.append(so)}
   pmDr.append(u)}}
-const MINE='kookaburra-v26';
+const MINE='kookaburra-v27';
 const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
 const verLine=()=>{const v=appVer();return v?'App version '+v:HOSTED&&/\d+$/.test(MINE)?'Version '+MINE.match(/\d+$/)[0]:''};
 let updT=0;
