@@ -123,6 +123,7 @@ public class MainActivity extends Activity {
       try {
         String json = j == null || "null".equals(j) ? null : new org.json.JSONTokener(j).nextValue().toString();
         Api.fromPage(this, json);
+        Pins.sync(this);
         String pending = Api.forPage(this);
         if (pending != null && !injected) {
           injected = true;

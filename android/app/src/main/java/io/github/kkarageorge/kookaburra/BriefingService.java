@@ -116,6 +116,7 @@ public class BriefingService extends MediaBrowserServiceCompat {
     }
     if (pkg.equals(ANDROID_AUTO)) {
       carConnected = android.os.SystemClock.elapsedRealtime();
+      Pins.sync(this);
       // a new drive starts on the briefing, not on yesterday's conversation
       if (claudeShown && !claude.getBusy() && !claude.getStopping() && carConnected - claudeEnded > 600_000) {
         claudeShown = false; setState(PlaybackStateCompat.STATE_NONE, null);
