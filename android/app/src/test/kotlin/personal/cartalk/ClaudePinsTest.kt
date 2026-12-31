@@ -8,10 +8,10 @@ class ClaudePinsTest {
     private val garden = Project("chan_Garden1", "Garden")
     private val boat = Project("chan_Boat1", "Boat plans")
 
-    @Test fun `new pins go after the ones already there`() =
-        assertEquals(listOf(boat, garden), ClaudePins.merge(listOf(boat), listOf(garden)))
+    @Test fun `the list goes before pins he added himself`() =
+        assertEquals(listOf(garden, boat), ClaudePins.merge(listOf(boat), listOf(garden)))
 
-    @Test fun `a pin that is already there keeps its place and gets the new name`() =
+    @Test fun `a pin that is already there isn't added twice and gets the new name`() =
         assertEquals(listOf(Project(boat.id, "Boat"), garden), ClaudePins.merge(listOf(boat, garden), listOf(Project(boat.id, "Boat"))))
 
     @Test fun `the same project sent twice is pinned once`() =

@@ -5,8 +5,13 @@ set -u
 P=io.github.kkarageorge.kookaburra
 H=$P/personal.cartalk.HelperService
 log() { adb logcat -d -s KookaburraTest:I StandIn:I TalkToClaude:I KookaburraAudio:I AndroidRuntime:E; }
-fail() { echo "FAILED: $1"; log | tail -80; exit 1; }
-step() { adb logcat -c; adb shell am broadcast -a kookaburra.TEST --es do "$1" >/dev/null; }
+fail() {
+  echo "FAILED: $1"; log | tail -80
+  echo "--- phone state"; adb devices; adb shell pidof $P; adb shell dumpsys window | grep mCurrentFocus; adb shell dumpsys activity processes | grep -A3 "$P" | head -12
+  adb logcat -d -b main,system | grep -iE "anr|freez|kookaburra" | tail -30; exit 1
+}
+# in the foreground queue: Android 14 can hold back an ordinary broadcast to an app in the background (31-Dec: no step arrived in 20 s)
+step() { adb logcat -c; adb shell am broadcast --receiver-foreground -a kookaburra.TEST --es do "$1" >/dev/null; }
 want() { for _ in $(seq 1 40); do log > claude-log.txt; grep -q "FATAL EXCEPTION" claude-log.txt && fail "app crashed"; grep -qE "$1" claude-log.txt && { echo "ok: $2"; return; }; sleep 0.5; done; fail "$2"; }
 never() { log | grep -qE "$1" && fail "$2"; echo "ok: $2"; }
 
@@ -43,6 +48,8 @@ step pin; want "claude:project:chan_TestProject1" "a pinned project appears in t
 step claude:project:chan_TestProject1
 want "opened https://claude.ai/code/project/chan_TestProject1" "the project tile opens that project"
 want "CAR state=3 title=Test Project" "voice mode starts in the project"
+adb logcat -c; adb shell am start -n com.anthropic.claude/testclaude.StandIn --es status Thinking... >/dev/null
+want "CAR state=3 title=Test Project .*sub=Thinking" "the car shows when Claude is thinking"
 step all
 want "StandIn *: voice off" "asking for the briefing closes Claude first"
 want "KookaburraAudio: state 7" "then the briefing starts (here: asks for sign-in)"

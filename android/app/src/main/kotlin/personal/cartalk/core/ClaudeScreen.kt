@@ -2,6 +2,9 @@ package personal.cartalk.core
 
 import java.util.Locale
 
+/** What Claude's voice mode says it is doing. */
+enum class Activity { LISTENING, THINKING, SPEAKING }
+
 /** Finds the few controls this app may press on Claude's screen. Always by wording, never by position alone. */
 class ClaudeScreen(private val roots: List<UiNode> = emptyList()) {
     private val all = roots.flatMap { it.all() }
@@ -79,6 +82,22 @@ class ClaudeScreen(private val roots: List<UiNode> = emptyList()) {
     /** Voice mode is open, going by controls that only voice mode has. */
     val voiceOpen get() = voiceWindows.isNotEmpty()
 
+    /**
+     * What voice mode says it is doing, or null if it doesn't say. Only a whole text counts, never part of a message.
+     * The lowest one wins, because an older reply higher up can carry the same word.
+     */
+    val activity: Activity? by lazy {
+        voiceWindows.asSequence().flatMap { it.visible() }
+            .mapNotNull { node -> (activityOf(node.text) ?: activityOf(node.label))?.let { node.centerY to it } }
+            .maxByOrNull { it.first }?.second
+    }
+
+    /** Single words such as "Pondering…" that look like a status we don't know yet. For the report. */
+    val unknownStatus: Set<String> by lazy {
+        voiceWindows.asSequence().flatMap { it.visible() }.flatMap { sequenceOf(it.text, it.label) }
+            .filter { activityOf(it) == null }.map(::status).filter { STATUS_WORD.matches(it) }.toSet()
+    }
+
     /** Only fixed control names may reach the report or Android log. Labels can contain chat titles. */
     fun describeButtons(): String = buildString {
         appendLine("  New chat: ${newChat != null}, voice: $voiceOpen, resume banner: ${banner != null}")
@@ -102,6 +121,25 @@ class ClaudeScreen(private val roots: List<UiNode> = emptyList()) {
             "end conversation", "end chat", "exit", "exit voice mode", "leave voice mode", "close voice mode",
             "close voice", "close",
         )
+        // Claude's exact words aren't documented, so these are the likely ones.
+        private val ACTIVITIES = mapOf(
+            Activity.LISTENING to setOf("listening", "start speaking", "start talking", "go ahead", "say something"),
+            Activity.THINKING to setOf(
+                "thinking", "still thinking", "working", "working on it", "processing", "searching",
+                "searching the web", "looking it up", "using tools", "one moment",
+            ),
+            Activity.SPEAKING to setOf("speaking", "talking", "responding", "tap to interrupt"),
+        )
+        private val STATUS_WORD = Regex("[a-z]{3,14}ing")
+
+        private fun status(s: String) =
+            if (s.length > 40) "" else clean(s).trimEnd('.', '\u2026', ' ').removePrefix("claude is ")
+
+        private fun activityOf(s: String): Activity? {
+            val said = status(s)
+            return if (said.isEmpty()) null else ACTIVITIES.entries.firstOrNull { said in it.value }?.key
+        }
+
         private val MESSAGE_CONTROLS = setOf("copy message", "good response", "bad response")
 
         private fun UiNode.hasMessages() = all().any { clean(it.label) in MESSAGE_CONTROLS }

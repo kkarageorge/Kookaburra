@@ -30,7 +30,7 @@ final class ClaudeTest {
         buttons.registerCallback(new MediaControllerCompat.Callback() {
           @Override public void onPlaybackStateChanged(PlaybackStateCompat s) {
             MediaMetadataCompat m = buttons.getMetadata();
-            Log.i(T, "CAR state=" + s.getState() + " title=" + (m == null ? "" : m.getString(MediaMetadataCompat.METADATA_KEY_TITLE)) + " error=" + s.getErrorMessage());
+            Log.i(T, "CAR state=" + s.getState() + " title=" + (m == null ? "" : m.getString(MediaMetadataCompat.METADATA_KEY_TITLE)) + " error=" + s.getErrorMessage() + " sub=" + (m == null ? "" : m.getString(MediaMetadataCompat.METADATA_KEY_ARTIST)));
           }
         });
         for (String tab : new String[]{car.getRoot(), BriefingService.TAB_CLAUDE}) car.subscribe(tab, new MediaBrowserCompat.SubscriptionCallback() {
@@ -55,7 +55,7 @@ final class ClaudeTest {
         else if (d.equals("usevoice")) VoicePicker.use(a, VoicePicker.last.get(VoicePicker.last.size() - 1));
         else if (d.equals("say")) BriefingService.sayTest();
         else if (d.equals("pin")) {
-          try { Pins.use(c, new org.json.JSONObject("{\"number\":1,\"items\":[{\"name\":\"Test Project\",\"link\":\"https://claude.ai/code/project/chan_TestProject1\"},{\"name\":\"Not a project\",\"link\":\"https://example.com/x\"}]}")); }
+          try { Pins.use(c, new org.json.JSONObject("{\"number\":1,\"items\":[{\"name\":\"Test Project\",\"link\":\"https://claude.ai/code/project/chan_TestProject1\",\"icon\":\"ghost\"},{\"name\":\"Not a project\",\"link\":\"https://example.com/x\"}]}")); }
           catch (Exception e) { Log.e(T, "pins " + e); }
         } else t.playFromMediaId(d, new Bundle());
       }

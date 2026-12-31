@@ -33,6 +33,8 @@ class Talk(
         val fresh: Boolean = true,
         /** The pinned project the conversation is in, if it was started from one. */
         val project: Project? = null,
+        /** What Claude's screen says it is doing, or null if it doesn't say. */
+        val activity: Activity? = null,
     ) {
         val busy get() = phase == Phase.STARTING || phase == Phase.TALKING
     }
@@ -301,6 +303,7 @@ class Talk(
         var goneSince: Long? = null
         var onScreen = true
         var described = false
+        val reported = mutableSetOf<String>()
         while (true) {
             delay(TICK)
             val screen = phone.claudeScreen()
@@ -318,6 +321,13 @@ class Talk(
                     else "Claude left the phone's screen (screen ${if (phone.screenOn) "on" else "off"})",
                 )
             }
+
+            val activity = if (screen.banner == null) screen.activity else null
+            if (activity != state.value.activity) {
+                if (reported.add("$activity")) log("Claude's screen says: ${activity ?: "nothing"}")
+                _state.value = state.value.copy(activity = activity)
+            }
+            for (word in screen.unknownStatus) if (reported.size < 15 && reported.add(word)) log("Possible status: $word")
 
             val alive = chat.alive(screen)
             chat.heard = chat.heard || alive

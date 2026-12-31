@@ -5,6 +5,7 @@ import io.github.kkarageorge.kookaburra.R
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import personal.cartalk.core.Activity
 import personal.cartalk.core.Talk
 import personal.cartalk.core.Talk.Phase
 
@@ -26,7 +27,7 @@ class ClaudeTile(private val context: Context, private val changed: Runnable) {
     fun items(): List<Item> = listOf(
         Item(NEW, "Talk to Claude", "New chat", R.drawable.claude_talk),
         Item(CURRENT, "Keep talking", "Last open chat", R.drawable.claude_continue),
-    ) + options.pinned.map { Item(PROJECT + it.id, it.name, "Pinned project", R.drawable.claude_project) }
+    ) + options.pinned.map { Item(PROJECT + it.id, it.name, "Pinned project", ClaudePins.icon(context, it)) }
 
     private val phase get() = talk.state.value.phase
 
@@ -48,14 +49,20 @@ class ClaudeTile(private val context: Context, private val changed: Runnable) {
             val state = talk.state.value
             return when (state.phase) {
                 Phase.STARTING -> state.project?.name ?: "One moment"
-                Phase.TALKING -> "Press pause to stop"
+                Phase.TALKING -> when (state.activity) {
+                    Activity.THINKING -> "Thinking\u2026"
+                    Activity.LISTENING -> "Listening"
+                    Activity.SPEAKING -> "Speaking"
+                    null -> "Press pause to stop"
+                }
                 else -> state.detail.ifEmpty { "Press play to start" }
             }
         }
 
     val art: Int
         get() = when {
-            talk.state.value.project != null -> R.drawable.claude_project
+            talking && talk.state.value.activity == Activity.THINKING -> R.drawable.claude_thinking
+            talk.state.value.project != null -> ClaudePins.icon(context, talk.state.value.project!!)
             talk.state.value.fresh -> R.drawable.claude_talk
             else -> R.drawable.claude_continue
         }
