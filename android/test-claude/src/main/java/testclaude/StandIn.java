@@ -17,6 +17,7 @@ public class StandIn extends Activity {
   @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); go(i); }
 
   private void go(Intent i) {
+    if (i.hasExtra("status")) { page.addView(label(i.getStringExtra("status")), 0); Log.i("StandIn", "status " + i.getStringExtra("status")); return; }
     if (i.getBooleanExtra("banner", false)) { voice(true); return; }
     String link = i.getDataString();
     if (link == null && page.getChildCount() > 0) return; // brought to the front again

@@ -173,4 +173,29 @@ class ClaudeScreenTest {
     private companion object {
         const val BANNER = "Paused while another app is using audio. Tap to resume."
     }
+
+    private fun say(text: String, top: Int) = root.add(UiNode(text, left = 54, top = top, right = 1026, bottom = top + 80))
+
+    @Test fun `voice mode says what Claude is doing`() {
+        root.add(UiNode(label = "Mute Claude", clickable = true, left = 54, top = 2200, right = 200, bottom = 2300))
+        assertNull(screen.activity)
+        say("I was thinking about lunch", 300)
+        assertNull(ClaudeScreen(listOf(root)).activity)
+        say("Thinking\u2026", 1500)
+        assertSame(Activity.THINKING, ClaudeScreen(listOf(root)).activity)
+        say("Claude is speaking", 1600)
+        assertSame(Activity.SPEAKING, ClaudeScreen(listOf(root)).activity)
+    }
+
+    @Test fun `a chat that isn't in voice mode has no status`() {
+        say("Thinking\u2026", 1500)
+        assertNull(screen.activity)
+    }
+
+    @Test fun `only a single unknown word can reach the report`() {
+        root.add(UiNode(label = "Mute Claude", clickable = true, left = 54, top = 2200, right = 200, bottom = 2300))
+        say("Pondering\u2026", 1500)
+        say("Going home", 1600)
+        assertTrue(screen.unknownStatus == setOf("pondering"))
+    }
 }

@@ -43,6 +43,8 @@ step pin; want "claude:project:chan_TestProject1" "a pinned project appears in t
 step claude:project:chan_TestProject1
 want "opened https://claude.ai/code/project/chan_TestProject1" "the project tile opens that project"
 want "CAR state=3 title=Test Project" "voice mode starts in the project"
+adb logcat -c; adb shell am start -n com.anthropic.claude/testclaude.StandIn --es status Thinking... >/dev/null
+want "CAR state=3 title=Test Project .*sub=Thinking" "the car shows when Claude is thinking"
 step all
 want "StandIn *: voice off" "asking for the briefing closes Claude first"
 want "KookaburraAudio: state 7" "then the briefing starts (here: asks for sign-in)"

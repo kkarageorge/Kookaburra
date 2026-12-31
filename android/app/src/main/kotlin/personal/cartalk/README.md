@@ -4,7 +4,7 @@ Starts voice mode in the official Claude app from Kookaburra's car menu. Copied 
 "Talk to Claude" (MIT, see LICENSE): https://github.com/offdarecord/talk-to-claude at commit 5737906, a fork of
 https://github.com/joshunrau/talk-to-claude. To take a later fix, compare with that commit.
 
-- Unchanged from there: `core/` (except one message that names this app), `AndroidAudio`, `AndroidCar`, `AndroidPhone`,
+- Unchanged from there: `core/` (except one message that names this app, and `Activity`: listening, thinking or speaking, read from Claude's screen), `AndroidAudio`, `AndroidCar`, `AndroidPhone`,
   `HandOffActivity`, `HelperService`, `Report`, and the tests in `src/test`.
 - Ours: `ClaudePins` (projects pinned for KK from a chat, fetched by `Pins.java`), `ClaudeTile` (what `BriefingService` uses), `ClaudeApp`, `ClaudeSetup` (the setup screen).
 
