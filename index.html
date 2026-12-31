@@ -189,6 +189,7 @@ main section.panel,#side{position:relative;flex:0 0 100%;box-sizing:border-box;s
 #plr .pnow{flex:1;min-width:0;padding:0 4px 0 10px;font-size:15px;line-height:1.3}#plr .pnow b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600}#plr .pnow small{font-size:13px;color:var(--muted)}
 @media(min-width:601px){body:has(#plr:not([hidden])){padding-bottom:72px}}
 @media(max-width:600px){#plr{position:static}#play-b{align-self:flex-start;margin:0 12px 10px}}
+@media(max-width:600px){body.kbtyping #alerts,body.kbtyping #sum,body.kbtyping #dots,body.kbtyping #plr,body.kbtyping #play-b,body.kbtyping #sect{display:none!important}}
 </style></head>
 <body>
 <header id="bar"><button type="button" id="pm-btn" aria-label="Menu" aria-expanded="false" aria-controls="pm-drawer" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><img class="logo" src="icons/icon-192.png" width="34" height="34" alt="Kookaburra"><span class="bt">Kookaburra</span><span class="hd" id="hd"></span><span class="stamp" id="stamp"></span></header>
@@ -254,7 +255,7 @@ D=obj&&typeof obj==='object'?{...obj}:{};D.date=str(D.date);D.title=str(D.title)
 D.agenda=arr(D.agenda).filter(e=>e&&okT(e.start)&&e.title).map(e=>({...e,title:str(e.title),where:str(e.where),end:okT(e.end)&&hm(e.end)>hm(e.start)?e.end:''})).sort((p,q)=>hm(p.start)-hm(q.start));
 D.week=arr(D.week).filter(e=>e&&e.title).map(e=>({...e,day:str(e.day),title:str(e.title),time:str(e.time),where:str(e.where)}));
 for(const k of ['work','admin','social'])D[k]=arr(D[k]).filter(x=>x&&x.id!=null&&x.t).map(x=>({...x,id:String(x.id),t:String(x.t),d:str(x.d),tag:str(x.tag)}));
-setAlert('stale','');if(D.date&&D.date<TODAY)setAlert('stale',`This is ${D.title||dayLabel(D.date)}'s briefing. Today's hasn't run yet.`);
+setAlert('stale','');if(D.date&&D.date<TODAY&&(new Date().getHours()*60+new Date().getMinutes())>=390)setAlert('stale',`This is ${D.title||dayLabel(D.date)}'s briefing. Today's hasn't run yet.`);
 
 /* ---------- header, summary, today, coming up (drawn once) ---------- */
 safe('header',()=>{
@@ -441,7 +442,7 @@ function pmSettings(){const A=window.KookaburraAndroid,out=[],call=f=>()=>{pmClo
  if(A&&A.claudeSetup)out.push(['Claude in the Car',call('claudeSetup')]);
  if(document.getElementById('pl-acct'))out.push(['Sign out',()=>{const x=document.getElementById('pl-acct');if(x)x.click()}]);
  return out}
-const MINE='kookaburra-v30';
+const MINE='kookaburra-v31';
 const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
 const verLine=()=>{const v=appVer();return v?'App version '+v:HOSTED&&/\d+$/.test(MINE)?'Version '+MINE.match(/\d+$/)[0]:''};
 let updT=0;
@@ -569,5 +570,11 @@ withClaude(c=>{
 });
 addEventListener('claude:export',e=>e.detail.setRows('#todo',SECS.flatMap(([k,name])=>D[k].map(x=>({Section:name,Item:x.t,Detail:x.d||'',Action:x.do?'Yes':'No',Done:done[x.id]?'Yes':'No'})))));
 }
+
+/* 1-Jan KK's Fold: keyboard hid the text box. While a text box has focus on the phone, hide the strips around the cards and bring the box into view. */
+(()=>{const ph=()=>matchMedia('(max-width:600px)').matches,isT=e=>e&&e.matches&&e.matches('textarea,input[type=text],input:not([type])');
+document.addEventListener('focusin',e=>{if(!ph()||!isT(e.target))return;document.body.classList.add('kbtyping');const t=e.target;const go=()=>{try{t.scrollIntoView({block:'center',inline:'nearest'})}catch(x){}};setTimeout(go,60);setTimeout(go,350)});
+document.addEventListener('focusout',e=>{if(isT(e.target))setTimeout(()=>{if(!isT(document.activeElement))document.body.classList.remove('kbtyping')},50)});
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>{const a=document.activeElement;if(document.body.classList.contains('kbtyping')&&isT(a))try{a.scrollIntoView({block:'center',inline:'nearest'})}catch(x){}})})();
 </script>
 </body></html>
