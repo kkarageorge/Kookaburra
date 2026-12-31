@@ -31,7 +31,7 @@ public class CarActivity extends Activity {
   private final Handler clock = new Handler(Looper.getMainLooper());
   private FrameLayout root; private TextView note; private WebView web; private View full;
   private WebChromeClient.CustomViewCallback fullDone;
-  private String id = ""; private boolean page, shown, ready; private int at, saved, waited, patience = 15, lastState = -9;
+  private String id = ""; private boolean page, shown, ready; private int at, length, saved, waited, patience = 15, lastState = -9;
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
@@ -50,7 +50,7 @@ public class CarActivity extends Activity {
   }
 
   @Override protected void onStart() {
-    super.onStart(); shown = true; Store.onCar = () -> load(true);
+    super.onStart(); shown = true; Store.onCar = () -> load(true); Store.remote = this::order;
     Store.car("On the car screen");
     if (web != null) web.onResume();
     load(false); clock.removeCallbacks(tick); clock.postDelayed(tick, 1000);
@@ -58,14 +58,14 @@ public class CarActivity extends Activity {
 
   /** The car moved off, or something else is on the car screen. */
   @Override protected void onStop() {
-    shown = false; clock.removeCallbacks(tick); Store.onCar = null; Store.car("");
+    shown = false; clock.removeCallbacks(tick); Store.onCar = null; Store.remote = null; Store.playing = false; Store.car("");
     if (web != null) { run("cmd('pause')"); web.onPause(); }
     keep(); android.util.Log.i(Store.TAG, "car screen hidden, " + id + " paused at " + at);
     super.onStop();
   }
   @Override protected void onDestroy() { clock.removeCallbacksAndMessages(null); drop(); super.onDestroy(); }
 
-  private void keep() { if (!id.isEmpty() && at != saved) { saved = at; Store.place(this, id, at); } }
+  private void keep() { if (!id.isEmpty() && at != saved) { saved = at; Store.place(this, id, at, length); } }
   private void drop() { leaveFull(); if (web != null) { root.removeView(web); web.destroy(); web = null; } }
   private void say(String s) { note.setText(s); note.setVisibility(s.isEmpty() ? View.GONE : View.VISIBLE); if (!s.isEmpty()) note.bringToFront(); }
 
@@ -75,7 +75,7 @@ public class CarActivity extends Activity {
     if (l.isEmpty()) { say("Copy a YouTube link, then paste it into Cockatoo on your phone"); return; }
     Store.Video v = l.get(0);
     if (!fresh && web != null && v.id.equals(id)) { run("cmd('play')"); return; }
-    keep(); id = v.id; at = saved = v.at; page = false; patience = 15; open();
+    keep(); id = v.id; at = saved = v.at; length = v.length; page = false; patience = 15; open();
   }
 
   private void open() {
@@ -115,6 +115,9 @@ public class CarActivity extends Activity {
 
   private void run(String js) { if (web != null) web.evaluateJavascript("window.cmd&&" + js, null); }
 
+  /** From the phone's buttons. Asks the player again straight after, so the phone doesn't lag. */
+  private void order(String js) { android.util.Log.i(Store.TAG, "phone asks " + js); run(js); clock.removeCallbacks(tick); clock.postDelayed(tick, 350); }
+
   /** Once a second: ask the player how it's going. (Asking, rather than letting pages call the app, keeps the app out of their reach.) */
   private final Runnable tick = new Runnable() {
     @Override public void run() {
@@ -125,10 +128,10 @@ public class CarActivity extends Activity {
     }
   };
 
-  /** [state, seconds, error]: states are YouTube's (-1 not started, 0 ended, 1 playing, 2 paused, 3 loading, 5 ready). */
+  /** [state, seconds, error, length]: states are YouTube's (-1 not started, 0 ended, 1 playing, 2 paused, 3 loading, 5 ready). */
   private void hear(String r) {
     int st = -9, t = 0, err = 0;
-    try { JSONArray a = new JSONArray(r); st = a.getInt(0); t = a.getInt(1); err = a.getInt(2); } catch (Exception e) { /* not there yet */ }
+    try { JSONArray a = new JSONArray(r); st = a.getInt(0); t = a.getInt(1); err = a.getInt(2); length = Math.max(0, a.optInt(3)); } catch (Exception e) { /* not there yet */ }
     if (st != lastState) { lastState = st; android.util.Log.i(Store.TAG, "player state " + st + " at " + t + (err == 0 ? "" : " error " + err)); }
     if (err != 0 && !page) { // 101 and 150: no embedding allowed; 153: YouTube didn't accept the app. The page works for all of them
       if (err == 100 || err == 2) { say("That video isn't available"); return; }
@@ -141,7 +144,9 @@ public class CarActivity extends Activity {
     if (!ready) { ready = true; say(""); }
     if (st == 0) at = 0; else if (t > 0) at = t;
     if (Math.abs(at - saved) >= 5) keep();
-    Store.car(st == 1 ? "Playing in the car" : st == 2 ? "Paused in the car" : "On the car screen");
+    Store.playing = st == 1 || st == 3; Store.at = at; Store.length = length;
+    Store.car(st == 1 ? "Playing in the car" : st == 2 ? "Paused in the car" : st == 3 ? "Loading in the car" : st == 0 ? "Finished" : "On the car screen");
+    if (Store.onTick != null) Store.onTick.run();
   }
 
   /** BMW's round controller and the steering wheel arrive as keys. */
@@ -165,19 +170,19 @@ public class CarActivity extends Activity {
       + "var p,ok=0,err=0;function onYouTubeIframeAPIReady(){p=new YT.Player('p',{videoId:'ID',width:'100%',height:'100%',"
       + "playerVars:{autoplay:1,playsinline:1,rel:0,fs:0,start:START,origin:'HOME',widget_referrer:'HOME'},"
       + "events:{onReady:function(){ok=1;p.playVideo()},onError:function(e){err=e.data}}})}"
-      + "function look(){return err?[-1,0,err]:ok?[p.getPlayerState(),Math.floor(p.getCurrentTime()||0),0]:null}"
+      + "function look(){return err?[-1,0,err]:ok?[p.getPlayerState(),Math.floor(p.getCurrentTime()||0),0,Math.floor(p.getDuration()||0)]:null}"
       + "function cmd(c,n){if(!ok)return;if(c=='toggle')c=p.getPlayerState()==1?'pause':'play';"
-      + "if(c=='play')p.playVideo();if(c=='pause')p.pauseVideo();if(c=='skip')p.seekTo(Math.max(0,p.getCurrentTime()+n),true)}"
+      + "if(c=='play')p.playVideo();if(c=='pause')p.pauseVideo();if(c=='skip')p.seekTo(Math.max(0,p.getCurrentTime()+n),true);if(c=='seek')p.seekTo(n,true)}"
       + "</script><script src='https://www.youtube.com/iframe_api'></script>";
 
   /** Emulator check only: a pretend player, because YouTube asks test machines to sign in. It counts seconds while playing. */
   private static final String STAND_IN = "YT={Player:function(i,o){var s=5,t=o.playerVars.start,m=this;document.body.style.background='#331650';"
-      + "setInterval(function(){if(s==1)t++},1000);m.getPlayerState=function(){return s};m.getCurrentTime=function(){return t};"
+      + "setInterval(function(){if(s==1)t++},1000);m.getPlayerState=function(){return s};m.getCurrentTime=function(){return t};m.getDuration=function(){return 600};"
       + "m.playVideo=function(){s=1};m.pauseVideo=function(){s=2};m.seekTo=function(n){t=n};setTimeout(o.events.onReady,300)}};onYouTubeIframeAPIReady()";
 
   /** The same two questions and orders, for a normal YouTube page. */
   private static final String PAGE = "(function(){function v(){return document.querySelector('video')}"
-      + "window.look=function(){var x=v();return x?[x.ended?0:x.paused?2:1,Math.floor(x.currentTime||0),0]:[-1,0,0]};"
+      + "window.look=function(){var x=v();return x?[x.ended?0:x.paused?2:1,Math.floor(x.currentTime||0),0,isFinite(x.duration)?Math.floor(x.duration):0]:[-1,0,0]};"
       + "window.cmd=function(c,n){var x=v();if(!x)return;if(c=='toggle')c=x.paused?'play':'pause';"
-      + "if(c=='play')x.play();if(c=='pause')x.pause();if(c=='skip')x.currentTime=Math.max(0,x.currentTime+n)}})()";
+      + "if(c=='play')x.play();if(c=='pause')x.pause();if(c=='skip')x.currentTime=Math.max(0,x.currentTime+n);if(c=='seek')x.currentTime=n}})()";
 }
