@@ -10,11 +10,11 @@ await() { for i in $(seq 1 "$2"); do log | grep -qE "$1" && return 0; sleep 1; d
 see() { adb shell uiautomator dump /sdcard/w.xml >/dev/null 2>&1; adb shell cat /sdcard/w.xml; }
 tap() { b=$(see | tr '>' '\n' | grep -E "(text|content-desc)=\"$1\"" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 | tr -c '0-9\n' ' ')
   [ -z "$b" ] && { bad "no '$1' to tap"; return; }; set -- $b; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 1; }
-share() { adb shell "am start -W -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --ez quiet true --es android.intent.extra.TEXT '$1'"; }
+share() { adb shell "am start -W --display 0 -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --ez quiet true --es android.intent.extra.TEXT '$1'"; }
 adb install -r -g "$(ls talk/android/app/build/outputs/apk/debug/*.apk)" || exit 1
 adb shell wm size 1248x1972; adb shell wm density 520 # the Fold 8 cover screen
 adb shell settings put secure immersive_mode_confirmations confirmed
-adb logcat -c; adb shell am start -W -n $P/.MainActivity --ez quiet true; sleep 3; adb exec-out screencap -p > talk-home.png
+adb logcat -c; adb shell am start -W --display 0 -n $P/.MainActivity --ez quiet true; sleep 3; adb exec-out screencap -p > talk-home.png
 see | grep -q "Paste a YouTube link" || bad "the empty screen doesn't say what to do"
 tap "Paste Link"; see | grep -q "No YouTube link copied" || bad "an empty clipboard isn't explained"
 share "https://example.com/nothing"; sleep 1; see | grep -q "link to a YouTube video" || bad "a wrong link isn't explained"
@@ -39,7 +39,7 @@ adb shell am start -W --display "$D" -n $P/.CarActivity; sleep 3
 log | tee talk-real.txt | grep Cockatoo | sed 's/^/REAL /'
 # the same with a pretend player: plays, keeps its place when the car moves, carries on after
 adb shell am force-stop $P; adb logcat -c; share "https://youtu.be/$V1?t=100" >/dev/null
-adb shell "am start -W -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --ez quiet true --ez standIn true --es android.intent.extra.TEXT 'https://youtu.be/$V1?t=100'"
+adb shell "am start -W --display 0 -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --ez quiet true --ez standIn true --es android.intent.extra.TEXT 'https://youtu.be/$V1?t=100'"
 adb shell am start -W --display "$D" -n $P/.CarActivity; await "player state 1 at 10[0-9]" 20; sleep 6
 await "phone says: Playing in the car" 5; adb exec-out screencap -p > talk-playing.png # (the reader looks at the car screen here, so check the log)
 adb shell input -d "$D" keyevent KEYCODE_DPAD_RIGHT; sleep 2; adb shell input -d "$D" keyevent KEYCODE_DPAD_CENTER; await "player state 2 at 1[12]" 5
@@ -54,7 +54,7 @@ log | grep Cockatoo | sed 's/^/STANDIN /'
 # opened on the car by the phone's icon
 adb shell am force-stop $P; adb logcat -c; adb shell am start -W --display "$D" -n $P/.MainActivity --ez quiet true; await "car screen on display $D" 15
 adb shell settings delete global overlay_display_devices; sleep 2
-menu() { adb logcat -c; adb shell am start -W -S -n $P/.MainActivity --ez menuTest true $3; await "update check: $2" 30; sleep 1; adb exec-out screencap -p > "talk-$1.png"; }
+menu() { adb logcat -c; adb shell am start -W -S --display 0 -n $P/.MainActivity --ez menuTest true $3; await "update check: $2" 30; sleep 1; adb exec-out screencap -p > "talk-$1.png"; }
 menu newer "Update found" ""; menu latest "You're up to date" "--ez newest true"
 tap "Car Setup"; adb exec-out screencap -p > talk-setup.png; see | grep -q "Unknown sources" || bad "Car Setup didn't open"
 log > talk-log.txt; log | grep -q FATAL && bad "crashed"

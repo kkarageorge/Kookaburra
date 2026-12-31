@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
     if (getDisplay() != null && getDisplay().getDisplayId() != Display.DEFAULT_DISPLAY) { // opened on the car by the phone's icon
-      startActivity(new Intent(this, CarActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish(); return;
+      shared(getIntent()); startActivity(new Intent(this, CarActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish(); return;
     }
     LinearLayout page = column(); page.setBackgroundColor(Color.WHITE);
     page.addView(Drawer.header(this, Drawer.MENU, v -> menu.open()), new LinearLayout.LayoutParams(-1, dp(56)));
@@ -90,6 +90,7 @@ public class MainActivity extends Activity {
   private static String name(Store.Video v) { return v.title.isEmpty() ? "YouTube video" : v.title; }
 
   private void draw() {
+    if (title == null) return; // on the car screen
     List<Store.Video> l = Store.all(this);
     title.setText(l.isEmpty() ? "Paste a YouTube link" : name(l.get(0)));
     state.setText(!problem.isEmpty() ? problem : l.isEmpty() ? "In YouTube tap Share, then Copy link. Or share straight to Cockatoo."
