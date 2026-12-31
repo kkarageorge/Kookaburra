@@ -6,7 +6,7 @@ https://github.com/joshunrau/talk-to-claude. To take a later fix, compare with t
 
 - Unchanged from there: `core/` (except one message that names this app), `AndroidAudio`, `AndroidCar`, `AndroidPhone`,
   `HandOffActivity`, `HelperService`, `Report`, and the tests in `src/test`.
-- Ours: `ClaudeTile` (what `BriefingService` uses), `ClaudeApp`, `ClaudeSetup` (the setup screen).
+- Ours: `ClaudePins` (projects pinned for KK from a chat, fetched by `Pins.java`), `ClaudeTile` (what `BriefingService` uses), `ClaudeApp`, `ClaudeSetup` (the setup screen).
 
 Rules
 - `HelperService` is an accessibility service. It must only ever read or press the Claude app

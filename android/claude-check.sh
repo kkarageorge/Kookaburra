@@ -46,6 +46,7 @@ want "CAR state=3 title=Test Project" "voice mode starts in the project"
 step all
 want "StandIn *: voice off" "asking for the briefing closes Claude first"
 want "KookaburraAudio: state 7" "then the briefing starts (here: asks for sign-in)"
+step pin; sleep 2; never "CAR menu tab:claude" "the same list of pins is used only once"
 adb shell pidof $P >/dev/null || fail "app is not running any more"
 echo "Claude check passed"
 for f in claude-setup claude-setup2; do echo "PNG $f $(base64 -w0 $f.png)"; done

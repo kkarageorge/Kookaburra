@@ -111,7 +111,7 @@ class ClaudeSetup : Activity() {
         card("Pinned Projects") {
             addView(
                 quiet(
-                    "Each one gets its own button on the car screen. Copy the project's address from claude.ai in a " +
+                    "Each one gets its own button on the car screen. To add one yourself, copy the project's address from claude.ai in a " +
                         "browser, and type its name exactly as Claude shows it.",
                 ),
             )
@@ -156,6 +156,7 @@ class ClaudeSetup : Activity() {
 
     override fun onResume() {
         super.onResume()
+        showPins()
         refreshing = scope.launch {
             launch { talk.state.collect { show() } }
             // The checklist changes without telling us.
