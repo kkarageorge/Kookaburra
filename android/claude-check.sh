@@ -30,21 +30,21 @@ adb shell settings put secure enabled_accessibility_services $H; adb shell setti
 want "Helper on" "the helper starts"
 adb shell input keyevent HOME; sleep 4
 step claude:new
-want "StandIn: voice on" "one tap opens Claude and starts voice mode"
+want "StandIn *: voice on" "one tap opens Claude and starts voice mode"
 want "CAR state=3 title=Talking to Claude" "the car shows the conversation"
 adb logcat -c; adb shell am start -n com.anthropic.claude/testclaude.StandIn --ez banner true >/dev/null
-want "StandIn: resumed" "a paused Claude is resumed"
+want "StandIn *: resumed" "a paused Claude is resumed"
 step pause
-want "StandIn: voice off" "pause leaves voice mode"
+want "StandIn *: voice off" "pause leaves voice mode"
 want "CAR state=2 title=Talk to Claude" "the car shows it has stopped"
-sleep 3; never "WRONG|voice on" "no other button was pressed and Claude stayed closed"
+sleep 3; never "StandIn *: (WRONG|voice on)" "no other button was pressed and Claude stayed closed"
 
 step pin; want "claude:project:chan_TestProject1" "a pinned project appears in the car"
 step claude:project:chan_TestProject1
 want "opened https://claude.ai/code/project/chan_TestProject1" "the project tile opens that project"
 want "CAR state=3 title=Test Project" "voice mode starts in the project"
 step all
-want "StandIn: voice off" "asking for the briefing closes Claude first"
+want "StandIn *: voice off" "asking for the briefing closes Claude first"
 want "KookaburraAudio: state 7" "then the briefing starts (here: asks for sign-in)"
 adb shell pidof $P >/dev/null || fail "app is not running any more"
 echo "Claude check passed"
