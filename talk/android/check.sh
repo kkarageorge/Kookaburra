@@ -7,12 +7,14 @@ ok=1
 bad() { echo "PROBLEM: $1"; ok=0; }
 log() { adb logcat -d -s Cockatoo:V AndroidRuntime:E; }
 await() { for i in $(seq 1 "$2"); do log | grep -qE "$1" && return 0; sleep 1; done; bad "never saw '$1'"; return 1; }
-see() { adb shell uiautomator dump /sdcard/w.xml >/dev/null 2>&1; adb shell cat /sdcard/w.xml; }
-tap() { b=$(see | tr '>' '\n' | grep -E "(text|content-desc)=\"$1\"" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 | tr -c '0-9\n' ' ')
-  [ -z "$b" ] && { bad "no '$1' to tap"; return; }; set -- $b; adb shell input -d 0 tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 1; }
+# the reader gives up while the screen keeps changing (a playing video's clock does), so never fall back on an old reading
+see() { adb shell rm -f /sdcard/w.xml; for i in 1 2 3; do adb shell uiautomator dump /sdcard/w.xml 2>&1 | grep -q "dumped to" && break; done; adb shell cat /sdcard/w.xml; }
+box() { tr '>' '\n' | grep -E "(text|content-desc)=\"$1\"" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 | tr -c '0-9\n' ' '; }
+hit() { [ $# -ge 4 ] || { bad "nothing to tap"; return; }; adb shell input -d 0 tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 1; }
+tap() { b=$(see | box "$1"); [ -n "$b" ] && hit $b || bad "no '$1' to tap"; }
 share() { adb shell "am start -W --display 0 -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --ez quiet true --es android.intent.extra.TEXT '$1'"; }
 adb install -r -g "$(ls talk/android/app/build/outputs/apk/debug/*.apk)" || exit 1
-adb shell wm size 1248x1972; adb shell wm density 520 # the Fold 8 cover screen
+adb shell wm size 1248x1972; adb shell wm density 520; sleep 8 # the Fold 8 cover screen, and time to settle
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c; adb shell am start -W --display 0 -n $P/.MainActivity --ez quiet true; sleep 3; adb exec-out screencap -p > talk-home.png
 see | grep -q "Paste a YouTube link" || bad "the empty screen doesn't say what to do"
@@ -43,11 +45,14 @@ adb shell "am start -W --display 0 -n $P/.MainActivity -a android.intent.action.
 adb shell am start -W --display "$D" -n $P/.CarActivity; await "player state 1 at 10[0-9]" 20; sleep 6
 await "phone says: Playing in the car" 5; adb exec-out screencap -p > talk-playing.png # (the reader looks at the car screen here, so check the log)
 adb shell input -d "$D" keyevent KEYCODE_DPAD_RIGHT; sleep 2; adb shell input -d "$D" keyevent KEYCODE_DPAD_CENTER; await "player state 2 at 1[12]" 5
-adb shell input -d "$D" keyevent KEYCODE_DPAD_CENTER; sleep 3
-# the phone's own buttons, then dragging the bar to about halfway through the 10 minutes
-adb shell input -d 0 tap 1100 1300; sleep 1; tap Pause; await "phone says: Paused in the car" 5; sleep 1; adb exec-out screencap -p > talk-paused.png
-tap Play; await "phone asks cmd..play" 5; tap "Forward 10 seconds"; await "phone asks cmd..skip.,10" 5; tap "Back 10 seconds"; await "phone asks cmd..skip.,-10" 5
-b=$(see | tr '>' '\n' | grep 'content-desc="Place in the video"' | grep -oE '[0-9]+' | tail -4 | tr '\n' ' '); set -- $b; echo "bar $b"
+# the phone's own buttons (found while paused, when the screen is still), then dragging the bar to about halfway through the 10 minutes
+await "phone says: Paused in the car" 5; adb shell input -d 0 tap 1100 1500; sleep 2; adb exec-out screencap -p > talk-paused.png; w=$(see)
+play=$(echo "$w" | box Play); more=$(echo "$w" | box "Forward 10 seconds"); less=$(echo "$w" | box "Back 10 seconds"); b=$(echo "$w" | box "Place in the video")
+echo "play $play / forward $more / back $less / bar $b"; adb logcat -c
+hit $play; await "phone asks cmd..play" 5; await "phone says: Playing in the car" 5
+hit $play; await "phone asks cmd..pause" 5; await "phone says: Paused in the car" 5
+hit $play; hit $more; await "phone asks cmd..skip.,10" 5; hit $less; await "phone asks cmd..skip.,-10" 5
+set -- $b; [ $# -ge 4 ] || { bad "no bar"; set -- 52 611 1196 754; }
 adb shell input -d 0 swipe $((($1 + $3) / 4)) $((($2 + $4) / 2)) $((($1 + $3) / 2)) $((($2 + $4) / 2)) 600; await "phone asks cmd..seek.,(2[6-9]|3[0-3])[0-9]" 5; sleep 2; adb exec-out screencap -p > talk-seek.png
 adb shell am start -W --display "$D" -a android.settings.SETTINGS -f 0x18000000; await "paused at (2[6-9]|3[0-4])[0-9]" 15
 sleep 1; adb exec-out screencap -p > talk-away.png

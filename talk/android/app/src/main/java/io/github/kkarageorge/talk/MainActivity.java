@@ -142,15 +142,18 @@ public class MainActivity extends Activity {
     boolean car = Store.remote != null, none = player.getVisibility() == View.GONE;
     String s = !problem.isEmpty() ? problem : none ? "In YouTube tap Share, then Copy link. Or share straight to Cockatoo."
         : car ? Store.car : "\u2713 Link received. Not playing yet: park, then open Cockatoo on the car screen.";
-    if (!s.contentEquals(state.getText())) state.setText(s); // only when it changes, or it is read out every second
+    put(state, s);
     boolean good = car && problem.isEmpty() && Store.playing;
     state.setTextColor(!problem.isEmpty() ? Color.rgb(0xB4, 0x23, 0x18) : good ? Color.rgb(0x0E, 0x70, 0x0E) : INK); state.setTypeface(good ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
     if (none) return;
-    if (!dragging) { bar.setMax(Math.max(1, Store.length)); bar.setProgress(Store.length == 0 ? 0 : Math.min(Store.at, Store.length)); now.setText(clock(Store.at)); }
-    end.setText(Store.length == 0 ? "" : clock(Store.length));
+    if (!dragging) { bar.setMax(Math.max(1, Store.length)); bar.setProgress(Store.length == 0 ? 0 : Math.min(Store.at, Store.length)); put(now, clock(Store.at)); }
+    put(end, Store.length == 0 ? "" : clock(Store.length));
     bar.setEnabled(car && Store.length > 0);
-    play.setText(Store.playing ? "Pause" : "Play"); paint(play, car, car); paint(less, false, car); paint(more, false, car);
+    put(play, Store.playing ? "Pause" : "Play"); paint(play, car, car); paint(less, false, car); paint(more, false, car);
   }
+
+  /** Only when it changes, or a screen reader would hear it every second. */
+  private static void put(TextView v, String s) { if (!s.contentEquals(v.getText())) v.setText(s); }
 
   static String clock(int s) { return s >= 3600 ? String.format("%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String.format("%d:%02d", s / 60, s % 60); }
 
