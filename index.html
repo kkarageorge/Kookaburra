@@ -181,12 +181,21 @@ main section.panel,#side{position:relative;flex:0 0 100%;box-sizing:border-box;s
 #dots button[aria-current="true"]::before{background:var(--brand);width:18px;border-radius:4px}
 }
 #toast{bottom:calc(68px + env(safe-area-inset-bottom,0px))!important}
+/* spoken briefing (31-Dec, KK): Play button under the day's summary, and a player bar while it is talking; controls on the left */
+#play-b{display:inline-flex;align-items:center;gap:8px;margin:0 0 12px;font-weight:600;color:var(--accent)}#play-b[hidden]{display:none}#play-b svg{width:18px;height:18px}
+#plr{position:fixed;left:0;right:0;bottom:0;z-index:8;display:flex;flex:none;align-items:center;gap:2px;box-sizing:border-box;min-height:60px;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));background:var(--panel);border-top:1px solid var(--line)}#plr[hidden]{display:none}
+#plr button{display:grid;place-items:center;flex:none;width:48px;height:48px;border:0;border-radius:8px;background:none;color:var(--fg);cursor:pointer}#plr button:disabled{opacity:.4}#plr svg{width:26px;height:26px}
+#plr #pl-go{background:var(--accent);color:var(--accent-fg);border-radius:50%}
+#plr .pnow{flex:1;min-width:0;padding:0 4px 0 10px;font-size:15px;line-height:1.3}#plr .pnow b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600}#plr .pnow small{font-size:13px;color:var(--muted)}
+@media(min-width:601px){body:has(#plr:not([hidden])){padding-bottom:72px}}
+@media(max-width:600px){#plr{position:static}#play-b{align-self:flex-start;margin:0 12px 10px}}
 </style></head>
 <body>
 <header id="bar"><button type="button" id="pm-btn" aria-label="Menu" aria-expanded="false" aria-controls="pm-drawer" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><img class="logo" src="icons/icon-192.png" width="34" height="34" alt="Kookaburra"><span class="bt">Kookaburra</span><span class="hd" id="hd"></span><span class="stamp" id="stamp"></span></header>
 <div class="wrap">
 <div id="alerts" role="alert" hidden></div>
 <p class="sum" id="sum"></p><h2 class="sect" id="sect" hidden></h2>
+<button type="button" class="btn" id="play-b" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>Play Briefing</button>
 <main class="cols">
  <div class="c1">
   <section class="panel pr" id="prio" hidden><div class="ph"><h2>Top priorities</h2><span class="as" id="prio-as"></span></div><ul class="rows" id="prio-list"></ul></section>
@@ -204,6 +213,7 @@ main section.panel,#side{position:relative;flex:0 0 100%;box-sizing:border-box;s
 <div id="dots" aria-label="Sections"></div>
 <footer id="foot"></footer>
 </div>
+<div id="plr" role="group" aria-label="Spoken briefing" hidden><button type="button" id="pl-prev" aria-label="Previous point"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 5h2.6v14H5zM20 5v14L9 12z"/></svg></button><button type="button" id="pl-go" aria-label="Pause"></button><button type="button" id="pl-next" aria-label="Skip to the next point"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 5H19v14h-2.6zM4 5l11 7-11 7z"/></svg></button><div class="pnow"><b id="pl-t"></b><small id="pl-n"></small></div><button type="button" id="pl-x" aria-label="Stop the briefing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div id="pm-veil"></div><nav id="pm-drawer" aria-label="Sections" aria-hidden="true"></nav>
 <div id="toast" role="status" aria-live="polite"></div>
 <script type="application/json" id="data">
@@ -391,7 +401,7 @@ const pmBtn=$('pm-btn'),pmVeil=$('pm-veil'),pmDr=$('pm-drawer');
 function tabTargets(){const out=[];for(const [id,l] of TABS){const el=$(id);if(!el||el.hidden)continue;if(id==='side'){for(const s of el.children){const t=s.querySelector('h2');out.push([s.id,t?t.textContent.replace(/\s*\(.*?\)\s*$/,''):l])}}else out.push([id,l])}return out}
 const SWIPE=matchMedia('(max-width:600px)'),dotsEl=$('dots'),carEl=document.querySelector('main.cols');
 function drawSect(list){const s=$('sum'),h=$('sect');if(!s||!h)return;const first=!SWIPE.matches||!list.length||tabAt===list[0][0]||!tabAt;
- s.classList.toggle('off',!first);h.hidden=first;if(!first){const m=list.find(x=>x[0]===tabAt),el=$(tabAt),as=el&&el.querySelector('.ph .as');h.textContent='';const a=document.createElement('span');a.textContent=m?m[1]:'';h.append(a);if(as&&as.textContent){const b=document.createElement('span');b.className='sas';b.textContent=as.textContent;h.append(b)}}}
+ s.classList.toggle('off',!first);h.hidden=first;if(!first){const m=list.find(x=>x[0]===tabAt),el=$(tabAt),as=el&&el.querySelector('.ph .as');h.textContent='';const a=document.createElement('span');a.textContent=m?m[1]:'';h.append(a);if(as&&as.textContent){const b=document.createElement('span');b.className='sas';b.textContent=as.textContent;h.append(b)}};window.kbPlDraw&&window.kbPlDraw()}
 function drawDots(){if(!dotsEl)return;drawSect(SWIPE.matches?tabTargets():[]);const list=SWIPE.matches?tabTargets():[];const key=list.map(x=>x[0]).join()+'|'+tabAt;if(dotsEl.dataset.k===key)return;dotsEl.dataset.k=key;dotsEl.textContent='';
  if(list.length<2)return;for(const [id,l] of list){const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',l);b.setAttribute('aria-current',String(id===tabAt));b.onclick=()=>goTo(id);dotsEl.append(b)}}
 function goTo(id){tabAt=id;carTouched=true;tabLock=Date.now()+900;const sm=matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
@@ -404,30 +414,34 @@ function markTab(){if(Date.now()<tabLock){drawDots();return}const list=tabTarget
  for(const [id] of list){if($(id).getBoundingClientRect().top<=line)cur=id}
  if(innerHeight+scrollY>=document.documentElement.scrollHeight-4)cur=list[list.length-1][0];
  tabAt=cur;drawDots()}
-function pmBuild(){pmDr.textContent='';
+function pmBuild(settings){pmDr.textContent='';
  const h=document.createElement('div');h.className='pm-head';
  const x=document.createElement('button');x.type='button';x.className='pm-x';x.setAttribute('aria-label','Close menu');
  x.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';x.onclick=pmClose;
  const lg=document.querySelector('#bar .logo');h.append(x);if(lg){const im=document.createElement('img');im.src=lg.src;im.alt='';h.append(im)}
  {const n=document.createElement('span');n.className='pm-name';n.textContent='Kookaburra';h.append(n)}pmDr.append(h);
+ if(settings===true){const b=pmRow('Menu',()=>{pmBuild();const f=pmDr.querySelector('.pm-upd .pm-it:last-child');if(f)f.focus()});b.setAttribute('aria-label','Back to the menu');b.style.color='var(--accent)';b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" width="20" height="20" style="margin-right:6px" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>');
+  const g=document.createElement('div');g.className='pm-grp';g.textContent='Settings';pmDr.append(b,g);for(const [t,go] of pmSettings())pmDr.append(pmRow(t,go));b.focus({preventScroll:true});return}
  const g=document.createElement('div');g.className='pm-grp';g.textContent='Jump to';pmDr.append(g);
  for(const [id,l] of tabTargets()){const b=document.createElement('button');b.type='button';b.className='pm-it';b.textContent=l;
   b.setAttribute('aria-current',String(id===tabAt));
   b.onclick=()=>{pmClose();goTo(id)};
   pmDr.append(b)}
- if(window.KookaburraAndroid&&window.KookaburraAndroid.claudeSetup){const c=document.createElement('button');c.type='button';c.className='pm-it';c.textContent='Claude in the Car';
-  c.onclick=()=>{pmClose();try{window.KookaburraAndroid.claudeSetup()}catch(e){}};pmDr.append(c)}
- if(window.KookaburraAndroid&&window.KookaburraAndroid.briefingVoice){const c=document.createElement('button');c.type='button';c.className='pm-it';c.textContent='Briefing Voice';
-  c.onclick=()=>{pmClose();try{window.KookaburraAndroid.briefingVoice()}catch(e){}};pmDr.append(c)}
  if(HOSTED||window.KookaburraAndroid){const u=document.createElement('div');u.className='pm-upd';
   const b=document.createElement('button');b.type='button';b.className='pm-it';b.id='pm-upd';
   b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg><span>Check for updates</span>';
   const o=document.createElement('p');o.className='pm-out';o.id='pm-out';o.setAttribute('role','status');o.textContent=verLine();
   b.onclick=checkUpdates;u.append(b,o);
-  if(document.getElementById('pl-acct')){const so=document.createElement('button');so.type='button';so.className='pm-it pm-so';so.textContent='Sign out';
-   so.onclick=()=>{const x=document.getElementById('pl-acct');if(x)x.click()};u.append(so)}
+  /* Settings sits where Sign out was; Sign out is the last row inside it (KK, 31-Dec) */
+  if(pmSettings().length){const st=pmRow('Settings',()=>pmBuild(true));st.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>');u.append(st)}
   pmDr.append(u)}}
-const MINE='kookaburra-v29';
+function pmRow(t,go){const b=document.createElement('button');b.type='button';b.className='pm-it';b.textContent=t;b.onclick=go;return b}
+function pmSettings(){const A=window.KookaburraAndroid,out=[],call=f=>()=>{pmClose();try{A[f]()}catch(e){}};
+ if(A&&A.briefingVoice)out.push(['Briefing Voice',call('briefingVoice')]);
+ if(A&&A.claudeSetup)out.push(['Claude in the Car',call('claudeSetup')]);
+ if(document.getElementById('pl-acct'))out.push(['Sign out',()=>{const x=document.getElementById('pl-acct');if(x)x.click()}]);
+ return out}
+const MINE='kookaburra-v30';
 const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
 const verLine=()=>{const v=appVer();return v?'App version '+v:HOSTED&&/\d+$/.test(MINE)?'Version '+MINE.match(/\d+$/)[0]:''};
 let updT=0;
@@ -454,6 +468,20 @@ let pmSx=null,pmSy=0;
 addEventListener('touchstart',e=>{const t=e.touches[0];pmSx=((t.clientX<24&&!SWIPE.matches)||(SWIPE.matches&&carEl&&carEl.scrollLeft<=4&&!pmDr.classList.contains('open'))||pmDr.classList.contains('open'))?t.clientX:null;pmSy=t.clientY},{passive:true});
 addEventListener('touchend',e=>{if(pmSx==null)return;const t=e.changedTouches[0],dx=t.clientX-pmSx,dy=Math.abs(t.clientY-pmSy);
  if(dy<60&&!pmBtn.hidden){if(!pmDr.classList.contains('open')&&dx>60)pmOpen();else if(pmDr.classList.contains('open')&&dx<-60)pmClose()}pmSx=null},{passive:true});
+
+/* ---------- spoken briefing: the Android app does the talking, this only shows it and presses its buttons ---------- */
+const plB=$('play-b'),plBar=$('plr'),plGo=$('pl-go'),plCan=!!(window.KookaburraAndroid&&window.KookaburraAndroid.player);
+let plNow={state:'off'},plAsked=false;
+const plTell=w=>{try{window.KookaburraAndroid.player(w)}catch(e){}};
+function plDraw(){if(!plCan)return;const s=plNow.state,on=s==='playing'||s==='paused'||s==='loading';
+ plBar.hidden=!on;plB.hidden=on||$('sum').classList.contains('off');if(!on)return;
+ plGo.innerHTML=s==='paused'?'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 4.5v15L20 12z"/></svg>':'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg>';
+ plGo.setAttribute('aria-label',s==='paused'?'Play':'Pause');plGo.disabled=s==='loading';$('pl-prev').disabled=$('pl-next').disabled=s==='loading';
+ $('pl-t').textContent=plNow.title||'Your briefing';$('pl-n').textContent=plNow.n?plNow.n+' of '+plNow.of:''}
+window.kbPlayer=j=>{plNow=j||{state:'off'};if(plNow.state==='error'&&plAsked)toast(plNow.error||'Couldn\'t play the briefing. Try again.');if(plNow.state!=='loading')plAsked=false;plDraw()};
+plB.onclick=()=>{plAsked=true;plNow={state:'loading',title:'Loading your briefing'};plDraw();plTell('start')};
+plGo.onclick=()=>plTell(plNow.state==='paused'?'play':'pause');$('pl-prev').onclick=()=>plTell('previous');$('pl-next').onclick=()=>plTell('next');$('pl-x').onclick=()=>plTell('stop');
+window.kbPlDraw=plDraw;plDraw();
 
 /* ---------- Tell Claude box: one element, moved, never rebuilt ---------- */
 const askEl=document.createElement('div');askEl.className='ask';

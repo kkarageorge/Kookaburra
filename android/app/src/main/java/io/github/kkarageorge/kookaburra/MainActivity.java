@@ -26,11 +26,15 @@ public class MainActivity extends Activity {
   static final String ORIGIN = "https://kkarageorge.github.io";
   private WebView web;
   private boolean injected;
+  private Player player;
+  private static MainActivity shown;
 
   @SuppressLint("SetJavaScriptEnabled")
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
     web = new WebView(this);
+    shown = this;
+    player = new Player(this, j -> { if (web != null) web.evaluateJavascript("window.kbPlayer&&window.kbPlayer(" + j + ")", null); });
     web.setVerticalScrollBarEnabled(false);
     web.setHorizontalScrollBarEnabled(false);
     web.setBackgroundColor(Color.rgb(0xF5, 0xF5, 0xF5));
@@ -57,7 +61,7 @@ public class MainActivity extends Activity {
       }
       @Override public void onPageFinished(WebView v, String url) {
         if (!onSite(url)) return;
-        syncFromPage();
+        syncFromPage(); player.connect();
         // a sign-in can finish on the Platypus page (same sign-in): once it has, come back to Kookaburra
         Uri u = Uri.parse(url);
         if (u.getPath() != null && u.getPath().startsWith("/Platypus")) v.postDelayed(() -> {
@@ -78,6 +82,8 @@ public class MainActivity extends Activity {
       // "Claude in the car" in the page's menu: only opens the setup screen, the page can't read or steer Claude
       @JavascriptInterface public void claudeSetup() { runOnUiThread(() -> startActivity(new Intent(MainActivity.this, personal.cartalk.ClaudeSetup.class))); }
       // "Briefing Voice" in the page's menu
+      // the page's own player: start, play, pause, next, previous, stop. What it is doing comes back through window.kbPlayer
+      @JavascriptInterface public void player(String what) { runOnUiThread(() -> player.tell(what)); }
       @JavascriptInterface public void briefingVoice() { runOnUiThread(() -> VoicePicker.show(MainActivity.this)); }
       @JavascriptInterface public long version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode(); } catch (Exception e) { return 0; } }
     }, "KookaburraAndroid");
@@ -135,6 +141,9 @@ public class MainActivity extends Activity {
     });
   }
 
+  /** Test copies only: the emulator's page may be offline, so it never asks for the player itself. */
+  static void playerTest() { if (shown != null) shown.player.connect(); }
+  @Override protected void onDestroy() { if (shown == this) shown = null; player.close(); super.onDestroy(); }
   @Override protected void onPause() { if (web != null && onSite(web.getUrl())) syncFromPage(); super.onPause(); }
   @Override protected void onResume() {
     super.onResume();
@@ -154,11 +163,11 @@ public class MainActivity extends Activity {
         JSONObject d = new JSONObject(SelfTest.BRIEFING), p = new JSONObject(SelfTest.PRIORITIES), done = new JSONObject(SelfTest.DONE), st = new JSONObject(SelfTest.STATS);
         java.time.LocalDate today = java.time.LocalDate.now(Briefing.PERTH);
         d.put("date", today.toString()); p.put("date", today.toString()); st.getJSONObject("adrev").put("date", today.toString());
-        Briefing b = Briefing.build(d, p, done, st, today);
-        int n = 0; boolean fin = false; for (Briefing.Section s : b.sections) { n += s.lines.size(); for (String l : s.lines) { if (l.contains("household") || l.contains("Old card") || l.contains("Already ticked")) fin = true; android.util.Log.i("KookaburraTest", "line [" + s.id + "] " + l); } }
+        Briefing b = Briefing.build(d, p, done, st, null, today, java.time.LocalTime.of(8, 0));
+        boolean fin = false; for (Briefing.Point x : b.points) { String l = x.title + ": " + x.text; if (l.contains("household") || l.contains("Old card") || l.contains("Already ticked")) fin = true; android.util.Log.i("KookaburraTest", "point " + l); }
         for (String m : b.message()) android.util.Log.i("KookaburraTest", "message " + m);
         Morning.post(this, b, b.message());
-        android.util.Log.i("KookaburraTest", "RESULT sections=" + b.sections.size() + " lines=" + n + " todo=" + b.todoCount + " priorities=" + b.priorities.size()
+        android.util.Log.i("KookaburraTest", "RESULT points=" + b.points.size() + " todo=" + b.todoCount + " priorities=" + b.priorities.size()
             + " leaked=" + fin);
       } catch (Exception e) { android.util.Log.e("KookaburraTest", "RESULT failed " + e, e); }
     }).start();

@@ -27,7 +27,6 @@ class ClaudeTile(private val context: Context, private val changed: Runnable) {
     fun items(): List<Item> = listOf(
         Item(NEW, "Talk to Claude", "New chat", R.drawable.claude_talk),
         Item(CURRENT, "Keep talking", "Last open chat", R.drawable.claude_continue),
-        Item(BRIEFING, "Today's briefing", "Read by Claude", R.drawable.claude_briefing),
     ) + options.pinned.map { Item(PROJECT + it.id, it.name, "Pinned project", ClaudePins.icon(context, it)) }
 
     private val phase get() = talk.state.value.phase
@@ -41,7 +40,7 @@ class ClaudeTile(private val context: Context, private val changed: Runnable) {
     val title: String
         get() = when (phase) {
             Phase.STARTING -> "Opening Claude"
-            Phase.TALKING -> talk.state.value.project?.name ?: if (talk.state.value.briefing) "Your briefing" else "Talking to Claude"
+            Phase.TALKING -> talk.state.value.project?.name ?: "Talking to Claude"
             else -> "Talk to Claude"
         }
 
@@ -49,12 +48,12 @@ class ClaudeTile(private val context: Context, private val changed: Runnable) {
         get() {
             val state = talk.state.value
             return when (state.phase) {
-                Phase.STARTING -> state.project?.name ?: if (state.briefing) "Giving Claude your briefing" else "One moment"
+                Phase.STARTING -> state.project?.name ?: "One moment"
                 Phase.TALKING -> when (state.activity) {
                     Activity.THINKING -> "Thinking\u2026"
                     Activity.LISTENING -> "Listening"
                     Activity.SPEAKING -> "Speaking"
-                    null -> if (state.briefing) "Say \u201cgo\u201d to hear it" else "Press pause to stop"
+                    null -> "Press pause to stop"
                 }
                 else -> state.detail.ifEmpty { "Press play to start" }
             }
@@ -64,7 +63,6 @@ class ClaudeTile(private val context: Context, private val changed: Runnable) {
         get() = when {
             talking && talk.state.value.activity == Activity.THINKING -> R.drawable.claude_thinking
             talk.state.value.project != null -> ClaudePins.icon(context, talk.state.value.project!!)
-            talk.state.value.briefing -> R.drawable.claude_briefing
             talk.state.value.fresh -> R.drawable.claude_talk
             else -> R.drawable.claude_continue
         }
@@ -76,12 +74,6 @@ class ClaudeTile(private val context: Context, private val changed: Runnable) {
         last = id
         talk.start(fresh = id != CURRENT, project)
         return true
-    }
-
-    /** Gives Claude [text] in a new chat, then starts voice mode there. Play afterwards carries on in that chat. */
-    fun startBriefing(text: String) {
-        last = CURRENT
-        talk.start(fresh = true, message = text)
     }
 
     /** The plain play button, while Claude is what the car shows. */
@@ -100,7 +92,6 @@ class ClaudeTile(private val context: Context, private val changed: Runnable) {
         const val PREFIX = "claude:"
         const val NEW = PREFIX + "new"
         const val CURRENT = PREFIX + "current"
-        const val BRIEFING = PREFIX + "briefing"
         const val PROJECT = PREFIX + "project:"
     }
 }

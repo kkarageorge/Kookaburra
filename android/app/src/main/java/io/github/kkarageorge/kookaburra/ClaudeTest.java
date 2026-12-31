@@ -50,11 +50,14 @@ final class ClaudeTest {
         MediaControllerCompat.TransportControls t = buttons.getTransportControls();
         if (d.equals("play")) t.play();
         else if (d.equals("pause")) t.pause();
+        else if (d.equals("next")) t.skipToNext();
+        else if (d.equals("previous")) t.skipToPrevious();
+        else if (d.equals("sample")) VoicePicker.sampleTest(a);
         else if (d.equals("setup")) a.startActivity(new Intent(a, personal.cartalk.ClaudeSetup.class));
         else if (d.equals("voice")) VoicePicker.show(a);
         else if (d.equals("usevoice")) VoicePicker.use(a, VoicePicker.last.get(VoicePicker.last.size() - 1));
-        else if (d.equals("brief")) BriefingService.briefClaudeTest();
         else if (d.equals("say")) BriefingService.sayTest();
+        else if (d.equals("sayapp")) { MainActivity.playerTest(); BriefingService.sayTest(); }
         else if (d.equals("pin")) {
           try { Pins.use(c, new org.json.JSONObject("{\"number\":1,\"items\":[{\"name\":\"Test Project\",\"link\":\"https://claude.ai/code/project/chan_TestProject1\",\"icon\":\"ghost\"},{\"name\":\"Not a project\",\"link\":\"https://example.com/x\"}]}")); }
           catch (Exception e) { Log.e(T, "pins " + e); }

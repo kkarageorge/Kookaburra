@@ -11,6 +11,5 @@ https://github.com/joshunrau/talk-to-claude. To take a later fix, compare with t
 Rules
 - `HelperService` is an accessibility service. It must only ever read or press the Claude app
   (`com.anthropic.claude`). The original app has no internet permission; Kookaburra does, so nothing in this package may
-  use the network. The one thing it ever writes in Claude is the briefing that `BriefingService` hands it, in a new
-  chat, when KK taps that button. The web page may only open the setup screen, never read or steer Claude.
+  use the network, and the web page may only open the setup screen, never read or steer Claude.
 - It finds Claude's buttons by their English wording (`core/ClaudeScreen.kt`). A Claude update can break that.

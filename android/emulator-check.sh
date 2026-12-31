@@ -23,7 +23,7 @@ adb shell dumpsys package $P | grep -B1 -A3 "MediaBrowserService" | head -10 >> 
 adb logcat -d -s AndroidRuntime:E >> emulator-log.txt
 cat emulator-log.txt | head -80
 adb shell pidof $P >/dev/null || { echo "App is not running any more"; ok=0; }
-grep -q "RESULT sections=" emulator-log.txt || { echo "Sample briefing didn't build"; ok=0; }
+grep -q "RESULT points=" emulator-log.txt || { echo "Sample briefing didn't build"; ok=0; }
 grep -q "leaked=false" emulator-log.txt || { echo "Ticked, old or finance items would be read out"; ok=0; }
 grep -q "todo=3 priorities=2" emulator-log.txt || { echo "Wrong to-do or priority count"; ok=0; }
 grep -q "pkg=$P" emulator-log.txt || { echo "Morning message didn't post"; adb logcat -d -s NotificationService:V | tail -40; ok=0; }
