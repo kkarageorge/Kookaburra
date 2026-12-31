@@ -64,7 +64,7 @@ final class Drawer {
     b.setContentDescription(icon == MENU ? "Menu" : "Close menu"); b.setOnClickListener(tap);
     b.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.argb(24, 0, 0, 0)), null, new ColorDrawable(Color.WHITE)));
     LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(Math.round(44 * d), Math.round(44 * d)); bp.rightMargin = Math.round(10 * d); bar.addView(b, bp);
-    ImageView logo = new ImageView(a); logo.setImageResource(R.mipmap.ic_launcher); logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    ImageView logo = new ImageView(a); logo.setImageResource(R.mipmap.cockatoo_tile); logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.round(28 * d), Math.round(28 * d)); lp.rightMargin = Math.round(8 * d); bar.addView(logo, lp);
     TextView name = new TextView(a); name.setText(R.string.app); name.setTextSize(19); name.setTextColor(MainActivity.BRAND); name.setTypeface(Typeface.DEFAULT_BOLD); bar.addView(name);
     return bar;
