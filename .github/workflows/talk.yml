@@ -1,4 +1,4 @@
-name: Build Talk to Claude Android app
+name: Build Cockatoo Android app
 on:
   push:
     branches: [main]
@@ -40,37 +40,44 @@ jobs:
         if: github.event_name != 'pull_request' && env.KEYSTORE_PATH != ''
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          NOTES="Talk to Claude for Android. Install Talk.apk once; after that the app offers each update itself.
+          NOTES="Cockatoo for Android: play a YouTube link on the car screen while parked. Install Talk.apk once; after that the app offers each update itself.
           versionCode: ${{ github.run_number }}"
-          gh release view talk >/dev/null 2>&1 || gh release create talk --latest=false --title "Talk to Claude for Android" --notes "$NOTES"
-          gh release edit talk --notes "$NOTES"
+          gh release view talk >/dev/null 2>&1 || gh release create talk --latest=false --title "Cockatoo for Android" --notes "$NOTES"
+          gh release edit talk --title "Cockatoo for Android" --notes "$NOTES"
           gh release upload talk Talk.apk --clobber
-  # Places real calls on an Android emulator with scripted words. The car and real speech are checked on the phone.
+  # A second screen on the emulator stands in for the car. Android Auto itself can only be tried in the car.
   emulator-check:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix: { api: [34, 36] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.10.2" }
+      - name: Reading links
+        run: (cd talk/android && javac -d /tmp/links app/src/main/java/io/github/kkarageorge/talk/Links.java test/LinksTest.java && java -cp /tmp/links io.github.kkarageorge.talk.LinksTest)
       - name: Test copy of the app
         run: (cd talk/android && gradle --no-daemon assembleDebug)
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      # KK's phone is on Android 17 (One UI 9), so that is the one that has to work
+      - name: Find the Android 17 emulator
+        run: |
+          SM=$(ls $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager | tail -1)
+          $SM --list 2>/dev/null | grep -oE 'system-images;android-37[^ ]*;x86_64' | sort -u | tee /tmp/images
+          IMG=$(grep -E ';google_apis;' /tmp/images | tail -1); IMG=${IMG:-$(grep -E ';google_apis' /tmp/images | tail -1)}
+          [ -n "$IMG" ] || { echo "No Android 17 emulator found"; exit 1; }
+          echo "Using $IMG"; IFS=';' read -r _ A T _ <<< "$IMG"; echo "EMU_API=${A#android-}" >> $GITHUB_ENV; echo "EMU_TARGET=$T" >> $GITHUB_ENV
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ matrix.api }}
-          target: google_apis
+          api-level: ${{ env.EMU_API }}
+          target: ${{ env.EMU_TARGET }}
           arch: x86_64
           disable-animations: true
           script: bash talk/android/check.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "emulator-log-${{ matrix.api }}", path: "talk-*.*", if-no-files-found: ignore }
+        with: { name: "emulator-log", path: "talk-*.*", if-no-files-found: ignore }
