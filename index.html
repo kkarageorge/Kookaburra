@@ -123,6 +123,8 @@ ul.rows{list-style:none;margin:0;padding:0}
 .r.grp .rw{display:block;padding:0}.r.grp h3{margin:0;font:inherit;color:inherit}.r.grp+.r{border-top:0}
 .st u{display:block;text-decoration:none}.st u svg{display:block;width:100%;height:30px;margin-top:4px}.st u polyline{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}.st u circle{fill:var(--accent)}
 .hl1.late{color:var(--bad)}
+.st>div.tap{cursor:pointer;min-height:40px}.st>div.tap b{color:var(--accent);text-decoration:underline;text-underline-offset:3px}.st>div.tap.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.st>div.tap:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dl{margin:0 12px 10px;border:1px solid var(--tileline);border-radius:6px}.dl h3{margin:0;padding:8px 10px;font-size:13px;font-weight:600;color:var(--muted);background:var(--band);border-bottom:1px solid var(--div)}.dl ul{list-style:none;margin:0;padding:0}.dl li{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;padding:8px 10px;border-top:1px solid var(--div)}.dl li:first-child{border-top:0}.dl li div{min-width:0;flex:1 1 auto}.dl .amt{flex:0 0 auto}.dl li b{display:block;font-weight:400;font-size:14px;overflow-wrap:anywhere}.dl li small{display:block;font-size:12px;color:var(--muted)}.dl .amt{font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}.dl p{margin:0;padding:6px 10px 8px;font-size:13px;color:var(--muted);border-top:1px solid var(--div)}
 .ovn{margin:0;padding:8px 12px 10px;font-size:14px;color:var(--muted);border-top:1px solid var(--div)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 footer{font-size:13px;color:var(--hint);padding:14px 2px 0;line-height:1.45}
@@ -336,6 +338,13 @@ function spark(a){const v=arr(a).map(Number).filter(x=>isFinite(x)).slice(-60);i
  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')}"/></svg>`}
 function lateLine(v){const t=new Date(v.checkedAt);let w='';try{w=(localDay(t)===TODAY?'':t.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})+', ')+t.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'}).toUpperCase()}catch(e){}
  return (str(v.staleText)||'Not checked since')+(w?' '+w:'')+(arr(v.lines).length||arr(v.items).length?'. The figures below may be out of date.':'.')}
+const openTile={};
+function tileList(id,lines){const li=openTile[id];if(li==null||!lines[li]||!arr(lines[li].detail).length)return'';const l=lines[li];
+ const rows=arr(l.detail).slice(0,20).filter(x=>x&&(x.t||x.amount)).map(x=>`<li><div><b>${esc(str(x.t))}</b><small>${esc([str(x.date),str(x.account)].filter(Boolean).join(' · '))}</small></div><span class="amt">${esc(str(x.amount))}</span></li>`).join('');
+ return `<div class="dl"><h3>${esc(str(l.label))}</h3><ul>${rows}</ul>${l.more?`<p>${esc(str(l.more))}</p>`:''}</div>`}
+function tileTap(t){const [id,i]=t.dataset.tile.split(':');openTile[id]=openTile[id]===Number(i)?null:Number(i);safe('projects',drawSide);const n=document.querySelector(`[data-tile="${t.dataset.tile}"]`);if(n)n.focus({preventScroll:true})}
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-tile]');if(t){ev.stopPropagation();tileTap(t)}},true);
+document.addEventListener('keydown',ev=>{const t=ev.target.closest&&ev.target.closest('[data-tile]');if(t&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();tileTap(t)}});
 function drawSide(){
  const box=$('side'),want=new Set(stats.map(s=>s.id));
  for(const s of [...box.children])if(!want.has(s.dataset.key))s.remove();
@@ -343,7 +352,7 @@ function drawSide(){
   if(!sec){sec=document.createElement('section');sec.className='panel';sec.dataset.key=id;sec.id='p-'+id;sec.innerHTML='<div class="sh"></div><ul class="rows"></ul><p class="ovn" hidden></p>'}
   const lines=arr(v.lines).filter(l=>l&&l.label!=null).slice(0,6),n=lines.length;
   const cols=n===4?4:n>=3?3:Math.max(n,1);
-  const head=`<div class="ph"><h2>${esc(v.title||id)}</h2><span class="as">${esc(asOf(v))}</span></div>${overdue(v)?`<p class="hl1 late">${esc(lateLine(v))}</p>`:v.headline?`<p class="hl1">${esc(v.headline)}</p>`:''}${n?`<div class="st${n===4?' n4':''}" style="--n:${cols}">${lines.map(l=>{const ch=change(l)||'<em></em>';return `<div><span>${esc(l.label)}</span><b>${esc(fmtVal(l.value))}</b>${ch.includes('<i>')?ch:ch+'<i></i>'}<u>${spark(l.spark)}</u></div>`}).join('')}</div>`:''}`;
+  const head=`<div class="ph"><h2>${esc(v.title||id)}</h2><span class="as">${esc(asOf(v))}</span></div>${overdue(v)?`<p class="hl1 late">${esc(lateLine(v))}</p>`:v.headline?`<p class="hl1">${esc(v.headline)}</p>`:''}${n?`<div class="st${n===4?' n4':''}" style="--n:${cols}">${lines.map((l,li)=>{const ch=change(l)||'<em></em>',dt=arr(l.detail).length>0,op=dt&&openTile[id]===li;return `<div${dt?` class="tap${op?' on':''}" role="button" tabindex="0" data-tile="${esc(id)}:${li}" aria-expanded="${op}" aria-label="${esc(l.label)}: ${esc(String(l.value))}. ${op?'Hide':'Show'} the list"`:''}><span>${esc(l.label)}</span><b>${esc(fmtVal(l.value))}</b>${ch.includes('<i>')?ch:ch+'<i></i>'}<u>${spark(l.spark)}</u></div>`}).join('')}</div>${tileList(id,lines)}`:''}`;
   const sh=sec.firstElementChild;if(sh._h!==head){sh.innerHTML=head;sh._h=head}
   const ul=sec.children[1];
   const okL=u=>/^https:\/\//.test(u||''),rows=[];let lastG='';
@@ -397,7 +406,7 @@ function pmBuild(){pmDr.textContent='';
   if(document.getElementById('pl-acct')){const so=document.createElement('button');so.type='button';so.className='pm-it pm-so';so.textContent='Sign out';
    so.onclick=()=>{const x=document.getElementById('pl-acct');if(x)x.click()};u.append(so)}
   pmDr.append(u)}}
-const MINE='kookaburra-v14';
+const MINE='kookaburra-v15';
 const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
 const verLine=()=>{const v=appVer();return v?'App version '+v:HOSTED&&/\d+$/.test(MINE)?'Version '+MINE.match(/\d+$/)[0]:''};
 let updT=0;
