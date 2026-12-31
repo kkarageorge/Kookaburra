@@ -75,7 +75,7 @@ public class BriefingService extends MediaBrowserServiceCompat {
   @Override public void onCreate() {
     super.onCreate();
     am = getSystemService(AudioManager.class);
-    art = BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher);
+    art = BitmapFactory.decodeResource(getResources(), R.mipmap.kookaburra_tile);
     session = new MediaSessionCompat(this, "Kookaburra");
     session.setSessionActivity(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE));
     session.setCallback(new MediaSessionCompat.Callback() {
@@ -174,7 +174,7 @@ public class BriefingService extends MediaBrowserServiceCompat {
     }
     if (parent.equals(TAB_CLAUDE)) {
       List<MediaBrowserCompat.MediaItem> items = new ArrayList<>();
-      for (ClaudeTile.Item i : claude.items()) items.add(item(i.id, i.title, i.subtitle, picture(i.icon, 256)));
+      for (ClaudeTile.Item i : claude.items()) items.add(item(i.id, i.title, null, picture(i.icon, 256))); // no second line: it would push the last row off the car's screen
       result.sendResult(items);
       return;
     }
