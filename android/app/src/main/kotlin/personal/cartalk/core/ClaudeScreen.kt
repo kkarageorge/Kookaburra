@@ -73,6 +73,21 @@ class ClaudeScreen(private val roots: List<UiNode> = emptyList()) {
             .minByOrNull { it.area }
     }
 
+    /** The message box. */
+    val composer: UiNode? get() = all.filter { it.editable && it.enabled }.maxByOrNull { it.centerY }
+
+    /** The page whose message box holds [message], not sent yet. */
+    fun drafted(message: String): ClaudeScreen? =
+        roots.firstOrNull { root -> root.all().any { it.editable && clean(it.text).startsWith(start(message)) } }
+            ?.let { ClaudeScreen(listOf(it)) }
+
+    val sendButton: UiNode? get() = lowest(SEND)
+
+    /** A chat in which Claude has finished an answer. */
+    val answered: ClaudeScreen? by lazy {
+        roots.firstOrNull { it !in newChatRoots && it.hasMessages() }?.let { ClaudeScreen(listOf(it)) }
+    }
+
     /** The control that starts voice mode. The lowest one wins, so a chat message can't be taken for it. */
     val voiceButton: UiNode? get() = lowest(VOICE)
 
@@ -121,6 +136,9 @@ class ClaudeScreen(private val roots: List<UiNode> = emptyList()) {
             "end conversation", "end chat", "exit", "exit voice mode", "leave voice mode", "close voice mode",
             "close voice", "close",
         )
+        private val SEND = setOf("send", "send message", "send prompt", "submit")
+        private fun start(message: String) = clean(message.take(80))
+
         // Claude's exact words aren't documented, so these are the likely ones.
         private val ACTIVITIES = mapOf(
             Activity.LISTENING to setOf("listening", "start speaking", "start talking", "go ahead", "say something"),
@@ -186,6 +204,7 @@ class ClaudeScreen(private val roots: List<UiNode> = emptyList()) {
         private fun UiNode.controlName(): String? = when (val name = clean(label)) {
             in VOICE -> "Voice mode"
             in END -> "End"
+            in SEND -> "Send"
             "attach" -> "Attach"
             "microphone" -> "Microphone"
             "dismiss" -> "Dismiss"

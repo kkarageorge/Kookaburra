@@ -19,7 +19,7 @@ adb install -r android/test-claude/build/outputs/apk/debug/test-claude-debug.apk
 adb shell wm dismiss-keyguard
 adb shell am force-stop $P; adb logcat -c
 adb shell am start -W -n $P/.MainActivity --ez claudeTest true >/dev/null
-want "CAR menu tab:claude \[claude:new\] \[claude:current\]" "Claude's buttons load without a sign-in or briefing"
+want "CAR menu tab:claude \[claude:new\] \[claude:current\] \[claude:briefing\]" "Claude's buttons load without a sign-in or briefing"
 want "CAR menu root \[tab:claude\] \[tab:briefing\]" "the car menu has a Claude tab and a Briefing tab"
 
 step claude:new
@@ -53,6 +53,13 @@ want "CAR state=3 title=Test Project .*sub=Thinking" "the car shows when Claude 
 step all
 want "StandIn *: voice off" "asking for the briefing closes Claude first"
 want "KookaburraAudio: state 7" "then the briefing starts (here: asks for sign-in)"
+step claude:briefing; want "CAR state=7" "Claude's briefing button asks for sign-in when there is none"
+step brief
+want "StandIn *: sent This is a made-up briefing" "the briefing is sent to Claude in a new chat"
+want "StandIn *: voice on" "voice mode starts once Claude has answered"
+want "CAR state=3 title=Your briefing .*sub=Say" "the car says how to start it"
+step pause; want "StandIn *: voice off" "pause ends the briefing chat"
+sleep 3
 step pin; sleep 2; never "CAR menu tab:claude" "the same list of pins is used only once"
 
 step say; want "say 1/2" "the briefing reads one line and goes on to the next"

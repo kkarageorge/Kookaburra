@@ -205,15 +205,35 @@ public class BriefingService extends MediaBrowserServiceCompat {
   public static void claudePinsChanged() { if (running != null) running.notifyChildrenChanged(TAB_CLAUDE); }
 
   private void startClaude(String id) {
-    request++; afterClaude = null;
+    int mine = ++request; afterClaude = null;
     if (tts != null) tts.stop();
     if (focus != null) am.abandonAudioFocusRequest(focus);
     foreground(false);
     state = PlaybackStateCompat.STATE_STOPPED; // the briefing's own state
+    if (id.equals(ClaudeTile.BRIEFING) && !claude.getBusy()) {
+      claudeShown = false;
+      setState(PlaybackStateCompat.STATE_BUFFERING, null);
+      io.execute(() -> {
+        String text = null, why = "Nothing in today's briefing yet.";
+        try { text = Briefing.load(this).forClaude(); }
+        catch (Exception e) { why = e instanceof Api.SignedOut ? e.getMessage() : "Couldn't load your briefing. Check the phone has signal and try again."; }
+        String t = text, w = why;
+        main.post(() -> { if (mine != request) return; if (t == null) setState(PlaybackStateCompat.STATE_ERROR, w); else giveClaude(t); });
+      });
+      return;
+    }
     claudeShown = true;
+    if (id.equals(ClaudeTile.BRIEFING)) return; // a conversation is already running
     if (!claude.start(id)) { claudeShown = false; setState(PlaybackStateCompat.STATE_ERROR, "That project isn't pinned any more."); return; }
     claudeChanged();
   }
+
+  private void giveClaude(String briefing) {
+    state = PlaybackStateCompat.STATE_STOPPED; claudeShown = true;
+    claude.startBriefing(briefing); claudeChanged();
+  }
+  /** Test copies only: the emulator has no sign-in and so no briefing. */
+  static void briefClaudeTest() { if (running != null) running.giveClaude("This is a made-up briefing. Answer with only the word Ready."); }
 
   /** The conversation moved on: show it, or start the briefing that was waiting for it to close. */
   private void claudeChanged() {

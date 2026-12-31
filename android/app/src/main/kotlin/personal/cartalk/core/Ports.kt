@@ -21,6 +21,9 @@ interface Phone {
     /** False if the control was already gone. */
     fun press(node: UiNode): Boolean
 
+    /** Writes [text] in a box, replacing what is there. False if it was already gone. */
+    fun type(node: UiNode, text: String): Boolean
+
     /** Touches the middle of an element, for text that responds to touch but isn't marked as a button. */
     fun touch(node: UiNode): Boolean
     fun goBack()
