@@ -13,7 +13,7 @@ import android.widget.TextView;
 public class StandIn extends Activity {
   private LinearLayout page;
 
-  @Override protected void onCreate(Bundle b) { super.onCreate(b); page = new LinearLayout(this); page.setOrientation(LinearLayout.VERTICAL); page.setGravity(Gravity.TOP); page.setPadding(20, 160, 20, 200); setContentView(page); go(getIntent()); }
+  @Override protected void onCreate(Bundle b) { super.onCreate(b); page = new LinearLayout(this); page.setOrientation(LinearLayout.VERTICAL); page.setGravity(Gravity.TOP); page.setPadding(20, 40, 20, 200); setContentView(page); go(getIntent()); }
   @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); go(i); }
 
   private void go(Intent i) {
@@ -23,7 +23,8 @@ public class StandIn extends Activity {
     Log.i("StandIn", "opened " + (link == null ? "app" : link));
     page.removeAllViews();
     if (link != null && link.contains("project")) {
-      page.addView(label("Test Project")); page.addView(button("Open overview", () -> { }));
+      // a title bar: ClaudeScreen only trusts a project name in the top sixth of the screen
+      LinearLayout bar = new LinearLayout(this); bar.addView(label("Test Project")); bar.addView(button("Open overview", () -> { })); page.addView(bar);
       space(); page.addView(button("Voice Mode", () -> voice(false)));
     } else {
       page.addView(label("Incognito chat")); space(); page.addView(label("Ask Claude")); page.addView(button("Talk with Claude", () -> voice(false)));
