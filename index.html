@@ -23,7 +23,21 @@ body{font-family:var(--font);font-size:16px;line-height:1.5;overflow-x:clip;padd
 b,strong,h1,h2,h3{font-weight:600}
 a{color:var(--accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.b,.ovn,.sum,.tx b,.tx small,.ev b,.ev small,.ph h2{overflow-wrap:anywhere}
+.b,.ovn,.sum,.tx b,.tx small,.ag{display:grid;grid-template-columns:8px minmax(0,1fr) auto;gap:0 14px;align-items:center;padding:9px 12px;border-top:1px solid var(--div);min-height:44px}
+#agenda>.ag:first-child,.agd+.ag{border-top:0}
+.agdot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.agm b{display:block;font-weight:400;font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+.agw{display:flex;align-items:center;gap:4px;color:var(--muted);font-size:13px;line-height:1.35;min-width:0}
+.agw span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.agw svg{flex:none;width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
+.agt{text-align:right;font-size:14px;line-height:1.3;white-space:nowrap}
+.agt small{display:block;color:var(--muted);font-size:13px}
+.agd{background:var(--band);color:var(--muted);font-weight:600;font-size:14px;padding:6px 12px;border-top:1px solid var(--div);border-bottom:1px solid var(--div)}
+#week>.agd:first-child{border-top:0}
+.aga{padding:7px 12px;font-size:14px;border-bottom:1px solid var(--div)}
+.aga b{font-weight:600}
+.aga+.ag{border-top:0}
+.ev b,.ev small,.ph h2{overflow-wrap:anywhere}
 /* header bar, like the report header band */
 /* shared phone header (30-Dec, KK: same in all his apps): white 56px bar, 1px line, menu 4px from the left, 28px logo, name in the logo colour, place on the right */
 #bar{position:sticky;top:0;z-index:5;box-sizing:border-box;background:var(--bar);color:var(--bar-fg);display:flex;align-items:center;height:56px;padding:0 max(12px,env(safe-area-inset-right,0px)) 0 max(4px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line)}
@@ -259,9 +273,10 @@ let kbPop=false;function kbLayer(n,on){try{const st=history.state&&history.state
 const HOSTED=!!window.platypus;            /* true on the installed app (GitHub Pages + Supabase), false inside Claude */
 const C=n=>HOSTED?'kb-'+n:n;              /* collection names: kb-done, kb-inbox, kb-stats, kb-priorities, kb-briefing on the app */
 let D={};
-const okT=s=>/^\d{1,2}:\d{2}$/.test(str(s));
-const hm=s=>{const[h,m]=str(s).split(':').map(Number);return h+m/60};
-const fmtT=s=>{const[h,m]=str(s).split(':').map(Number);return (((h+11)%12)+1)+(m?':'+String(m).padStart(2,'0'):'')+' '+(h<12||h===24?'AM':'PM')};
+const T24=s=>{const m=/^\s*(\d{1,2}):(\d{2})\s*([AaPp])?\.?[Mm]?\.?\s*$/.exec(str(s));if(!m)return '';let h=+m[1];const mi=+m[2];if(m[3]){if(h<1||h>12)return '';h=h%12+(/p/i.test(m[3])?12:0)}if(h>24||mi>59)return '';return h+':'+String(mi).padStart(2,'0')};
+const okT=s=>!!T24(s);
+const hm=s=>{const[h,m]=T24(s).split(':').map(Number);return h+m/60};
+const fmtT=s=>{const[h,m]=T24(s).split(':').map(Number);return (((h+11)%12)+1)+(m?':'+String(m).padStart(2,'0'):'')+' '+(h<12||h===24?'AM':'PM')};
 const SECS=[['work','Work'],['admin','Family and life admin'],['social','Social']];
 const secName=k=>(SECS.find(s=>s[0]===k)||[,k])[1];
 const safe=(name,fn)=>{try{fn();setAlert('part-'+name,'')}catch(e){console.error(e);setAlert('part-'+name,`Part of today's briefing (${name}) didn't load. Ask Claude to rebuild it.`)}};
@@ -269,7 +284,7 @@ function applyData(obj){
 /* ---------- data, cleaned so one bad row can't blank the page ---------- */
 D=obj&&typeof obj==='object'?{...obj}:{};D.date=str(D.date);D.title=str(D.title);
 D.agenda=arr(D.agenda).filter(e=>e&&okT(e.start)&&e.title).map(e=>({...e,title:str(e.title),where:str(e.where),end:okT(e.end)&&hm(e.end)>hm(e.start)?e.end:''})).sort((p,q)=>hm(p.start)-hm(q.start));
-D.week=arr(D.week).filter(e=>e&&e.title).map(e=>({...e,day:str(e.day),title:str(e.title),time:str(e.time),where:str(e.where)}));
+D.week=arr(D.week).filter(e=>e&&e.title).map(e=>({...e,day:str(e.day),title:str(e.title),time:okT(e.time)?str(e.time):'',end:okT(e.end)&&okT(e.time)&&hm(e.end)>hm(e.time)?str(e.end):'',where:str(e.where),allDay:e.allDay===true||!okT(e.time)}));
 for(const k of ['work','admin','social'])D[k]=arr(D[k]).filter(x=>x&&x.id!=null&&x.t).map(x=>({...x,id:String(x.id),t:String(x.t),d:str(x.d),tag:str(x.tag)}));
 setAlert('stale','');if(D.date&&D.date<TODAY&&(new Date().getHours()*60+new Date().getMinutes())>=390)setAlert('stale',`This is ${D.title||dayLabel(D.date)}'s briefing. Today's hasn't run yet.`);
 
@@ -281,6 +296,10 @@ safe('header',()=>{
  $('sum').textContent=str(D.summary);
  $('foot').textContent=str(D.sources);
 });
+const DUR=(s,f)=>{if(!f)return '';const m=Math.round((hm(f)-hm(s))*60),h=Math.floor(m/60),r=m%60;return m<=0?'':(h?h+'h':'')+(h&&r?' ':'')+(r?r+'m':'')};
+const PIN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+const AGROW=(title,where,s,f)=>`<div class="ag"><i class="agdot" aria-hidden="true"></i><div class="agm"><b>${esc(title)}</b>${where?`<small class="agw">${PIN}<span>${esc(where)}</span></small>`:''}</div><div class="agt">${fmtT(s).replace(/^(\d+) /,'$1:00 ')}${f?`<small>${DUR(s,f)}</small>`:''}</div></div>`;
+const LONGDAY=s=>{const W={Mon:'Monday',Tue:'Tuesday',Wed:'Wednesday',Thu:'Thursday',Fri:'Friday',Sat:'Saturday',Sun:'Sunday'},M={Jan:'January',Feb:'February',Mar:'March',Apr:'April',May:'May',Jun:'June',Jul:'July',Aug:'August',Sep:'September',Oct:'October',Nov:'November',Dec:'December'};return str(s).replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b\.?/,w=>W[w.slice(0,3)]).replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b\.?/,w=>M[w.slice(0,3)])};
 safe('today',()=>{
  $('t-sub').hidden=true;$('day').hidden=false;$('anote').hidden=true;$('day').innerHTML='';$('agenda').innerHTML='';
  if(!D.agenda.length){const n=str(D.agendaNote);if(n&&!/\b(free|clear|nothing|no (events|meetings|plans))\b/i.test(n)){$('anote').textContent=n;$('anote').hidden=false;$('day').hidden=true;$('t-sub').hidden=false}return}
@@ -295,14 +314,15 @@ safe('today',()=>{
  const now=new Date(),nh=now.getHours()+now.getMinutes()/60;
  if(D.date===TODAY&&nh>=a&&nh<=b)h+=`<i class="now" style="left:${pc(nh)}"><span>Now</span></i>`;
  $('day').innerHTML=h;
- $('agenda').innerHTML=D.agenda.map(e=>`<div class="ev"><time>${fmtT(e.start)}</time><div><b>${esc(e.title)}</b><small>${e.end?fmtT(e.start)+' to '+fmtT(e.end):''}${e.end&&e.where?' · ':''}${esc(e.where)}</small></div></div>`).join('');
+ $('agenda').innerHTML=D.agenda.map(e=>AGROW(e.title,e.where,e.start,e.end)).join('');
  const n2=str(D.agendaNote);if(n2){$('anote').textContent=n2;$('anote').hidden=false}
  $('t-sub').hidden=false;
 });
 safe('coming up',()=>{
  $('c-sub').hidden=true;$('today').hidden=$('t-sub').hidden;
  if(!D.week.length)return;
- $('week').innerHTML=D.week.map(e=>`<div class="ev${e.hl?' hl':''}"><time>${esc(e.day)}</time><div><b>${esc(e.title)}</b>${e.time||e.where?`<small>${esc([e.time,e.where].filter(Boolean).join(' · '))}</small>`:''}</div></div>`).join('');
+ const days=[];for(const e of D.week){let g=days.find(x=>x.day===e.day);if(!g){g={day:e.day,all:[],ev:[]};days.push(g)}(e.allDay?g.all:g.ev).push(e)}
+ $('week').innerHTML=days.map(g=>`<div class="agd">${esc(LONGDAY(g.day))}</div>${g.all.length?`<div class="aga"><b>All Day:</b> ${g.all.map(e=>esc(e.title)).join(', ')}</div>`:''}${g.ev.sort((p,q)=>hm(p.time)-hm(q.time)).map(e=>AGROW(e.title,e.where,e.time,e.end)).join('')}`).join('');
  $('c-sub').hidden=false;$('today').hidden=false;
 });
  try{const c=JSON.parse(localStorage.getItem(CK)||'null');if(c&&c.date===D.date&&!prio&&!stats.length){prio=c.prio||null;stats=arr(c.stats)}}catch(e){}
@@ -460,7 +480,7 @@ function pmSettings(){const A=window.KookaburraAndroid,out=[],call=f=>()=>{pmClo
  if(A&&A.claudeSetup)out.push(['Claude in the Car',call('claudeSetup')]);
  if(document.getElementById('pl-acct'))out.push(['Sign out',()=>{const x=document.getElementById('pl-acct');if(x)x.click()}]);
  return out}
-const MINE='kookaburra-v35';window.kbMine=MINE;
+const MINE='kookaburra-v36';window.kbMine=MINE;
 const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
 const verLine=()=>{const v=appVer();return v?'App version '+v:HOSTED&&/\d+$/.test(MINE)?'Version '+MINE.match(/\d+$/)[0]:''};
 let updT=0;
