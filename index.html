@@ -28,10 +28,16 @@ a{color:var(--accent)}
 #agenda>.ag:first-child,.agd+.ag{border-top:0}
 .agdot{width:4px;border-radius:2px;background:var(--accent);min-height:22px}
 .agm,.agt{align-self:center}
-#calf{display:flex;gap:8px;flex-wrap:wrap;padding:0 0 10px}
-#calf button{all:unset;box-sizing:border-box;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line,#D1D1D1);background:var(--card,#fff);font-size:14px;font-weight:600;color:var(--muted);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
-#calf button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
-#calf button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#calf{display:flex;gap:6px 16px;flex-wrap:wrap;padding:0 0 10px}
+#calf button{all:unset;box-sizing:border-box;min-height:40px;display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--fg);cursor:pointer}
+#calf .sw{position:relative;width:36px;height:20px;border-radius:999px;background:#BDBDBD;transition:background .15s;flex:none}
+#calf .sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}
+#calf button[aria-pressed=true] .sw{background:var(--cc)}
+#calf button[aria-pressed=true] .sw::after{transform:translateX(16px)}
+#calf button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.ag[data-cal=lor] .agdot,.blk[data-cal=lor]{background:#0F548C}
+.ag[data-cal=petrelis] .agdot,.blk[data-cal=petrelis]{background:#0B6F78}
+.ag[data-cal=family] .agdot,.blk[data-cal=family]{background:#B8860B}
 .calhide{display:none!important}
 .agm b{display:block;font-weight:400;font-size:15px;line-height:1.3;overflow-wrap:anywhere}
 .agw{display:flex;align-items:center;gap:4px;color:var(--muted);font-size:13px;line-height:1.35;min-width:0}
@@ -320,9 +326,9 @@ function calFilter(){const box=$('calf');if(!box)return;const all=[...document.q
  const apply=()=>{all.forEach(e=>e.classList.toggle('calhide',off.includes(e.dataset.cal)));
   document.querySelectorAll('#week .agd').forEach(b=>{let n=b.nextElementSibling,vis=false;while(n&&!n.classList.contains('agd')){if(!n.classList.contains('calhide'))vis=true;n=n.nextElementSibling}b.classList.toggle('calhide',!vis)});
   const ta=$('agenda');if(ta){const any=[...ta.children].some(e=>!e.classList.contains('calhide'));ta.classList.toggle('calhide',!any);const ts=$('t-sub');if(ts)ts.classList.toggle('calhide',!any&&ta.children.length>0)}
-  box.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(!off.includes(b.dataset.c))))};
- if(have.length<2){box.hidden=true;off=[];apply();return}
- box.innerHTML=['lor','petrelis','family'].filter(c=>have.includes(c)).map(c=>`<button type="button" data-c="${c}" aria-pressed="true">${CALN[c]}</button>`).join('');box.hidden=false;
+  box.querySelectorAll('button').forEach(b=>{const v=String(!off.includes(b.dataset.c));b.setAttribute('aria-pressed',v);b.setAttribute('aria-checked',v)})};
+ const CC={lor:'#0F548C',petrelis:'#0B6F78',family:'#B8860B'};if(!all.length){box.hidden=true;return}
+ box.innerHTML=['lor','petrelis','family'].map(c=>`<button type="button" role="switch" data-c="${c}" aria-pressed="true" aria-checked="true" style="--cc:${CC[c]}">${CALN[c]}<span class="sw" aria-hidden="true"></span></button>`).join('');box.hidden=false;
  box.onclick=e=>{const b=e.target.closest('button[data-c]');if(!b)return;const c=b.dataset.c;off=off.includes(c)?off.filter(x=>x!==c):[...off,c];try{localStorage.setItem('kbCalOff',JSON.stringify(off))}catch(x){}apply()};
  apply()}
 safe('today',()=>{
@@ -506,7 +512,7 @@ function pmSettings(){const A=window.KookaburraAndroid,out=[],call=f=>()=>{pmClo
  if(A&&A.claudeSetup)out.push(['Claude in the Car',call('claudeSetup')]);
  if(document.getElementById('pl-acct'))out.push(['Sign out',()=>{const x=document.getElementById('pl-acct');if(x)x.click()}]);
  return out}
-const MINE='kookaburra-v40';window.kbMine=MINE;
+const MINE='kookaburra-v41';window.kbMine=MINE;
 const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
 const verLine=()=>{const v=appVer();return v?'App version '+v:HOSTED&&/\d+$/.test(MINE)?'Version '+MINE.match(/\d+$/)[0]:''};
 let updT=0;
