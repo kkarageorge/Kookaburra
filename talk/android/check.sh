@@ -46,7 +46,7 @@ adb shell am start -W --display "$D" -n $P/.CarActivity; await "player state 1 a
 await "phone says: Playing in the car" 5; adb exec-out screencap -p > talk-playing.png # (the reader looks at the car screen here, so check the log)
 adb shell input -d "$D" keyevent KEYCODE_DPAD_RIGHT; sleep 2; adb shell input -d "$D" keyevent KEYCODE_DPAD_CENTER; await "player state 2 at 1[12]" 5
 # the phone's own buttons (found while paused, when the screen is still), then dragging the bar to about halfway through the 10 minutes
-await "phone says: Paused in the car" 5; adb shell input -d 0 tap 1100 1500; sleep 2; adb exec-out screencap -p > talk-paused.png; w=$(see)
+await "phone says: Paused in the car" 5; adb shell input -d 0 tap 1100 1600; sleep 2; adb exec-out screencap -p > talk-paused.png; w=$(see)
 play=$(echo "$w" | box Play); more=$(echo "$w" | box "Forward 10 seconds"); less=$(echo "$w" | box "Back 10 seconds"); b=$(echo "$w" | box "Place in the video"); over=$(echo "$w" | box "Carry On in YouTube")
 echo "play $play / forward $more / back $less / bar $b / over $over"; adb logcat -c
 echo "$w" | grep -q "Recent" || bad "the list of recent videos is missing"
@@ -71,7 +71,7 @@ log | grep Cockatoo | sed 's/^/STANDIN /'
 # opened on the car by the phone's icon
 adb shell am force-stop $P; adb logcat -c; adb shell am start -W --display "$D" -n $P/.MainActivity --ez quiet true; await "car screen on display $D" 15
 adb shell settings delete global overlay_display_devices; sleep 2
-menu() { adb logcat -c; adb shell am start -W -S --display 0 -n $P/.MainActivity --ez menuTest true $3; await "update check: $2" 30; sleep 1; adb exec-out screencap -p > "talk-$1.png"; }
+menu() { adb logcat -c; adb shell am start -W -S --display 0 -n $P/.MainActivity --ez menuTest true $3; await "update check: $2" 30 || log | grep -E "version.txt|couldn.t check"; sleep 1; adb exec-out screencap -p > "talk-$1.png"; }
 menu newer "Update found" ""; menu latest "You're up to date" "--ez newest true"
 tap "Car Setup"; adb exec-out screencap -p > talk-setup.png; see | grep -q "Unknown sources" || bad "Car Setup didn't open"
 log > talk-log.txt; log | grep -q FATAL && bad "crashed"
