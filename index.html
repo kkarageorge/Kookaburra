@@ -24,16 +24,22 @@ b,strong,h1,h2,h3{font-weight:600}
 a{color:var(--accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .b,.ovn,.sum,.tx b,.tx small,.ev b,.ev small,.ph h2{overflow-wrap:anywhere}
-.ag{display:grid;grid-template-columns:8px minmax(0,1fr) auto;gap:0 14px;align-items:center;padding:9px 12px;border-top:1px solid var(--div);min-height:44px}
+.ag{display:grid;grid-template-columns:4px minmax(0,1fr) auto;gap:0 12px;align-items:stretch;padding:9px 12px;border-top:1px solid var(--div);min-height:44px}
 #agenda>.ag:first-child,.agd+.ag{border-top:0}
-.agdot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.agdot{width:4px;border-radius:2px;background:var(--accent);min-height:22px}
+.agm,.agt{align-self:center}
+#calf{display:flex;gap:8px;flex-wrap:wrap;padding:0 0 10px}
+#calf button{all:unset;box-sizing:border-box;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line,#D1D1D1);background:var(--card,#fff);font-size:14px;font-weight:600;color:var(--muted);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+#calf button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+#calf button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.calhide{display:none!important}
 .agm b{display:block;font-weight:400;font-size:15px;line-height:1.3;overflow-wrap:anywhere}
 .agw{display:flex;align-items:center;gap:4px;color:var(--muted);font-size:13px;line-height:1.35;min-width:0}
 .agw span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .agw svg{flex:none;width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
 .agt{text-align:right;font-size:14px;line-height:1.3;white-space:nowrap}
 .agt small{display:block;color:var(--muted);font-size:13px}
-.agd{background:var(--band);color:var(--muted);font-weight:600;font-size:14px;padding:6px 12px;border-top:1px solid var(--div);border-bottom:1px solid var(--div)}
+.agd{background:#E3E3E3;color:var(--fg);font-weight:600;font-size:14px;padding:6px 12px;border-top:1px solid var(--div);border-bottom:1px solid var(--div)}
 #week>.agd:first-child{border-top:0}
 .aga{padding:7px 12px;font-size:14px;border-bottom:1px solid var(--div)}
 .aga b{font-weight:600}
@@ -241,7 +247,7 @@ main section.panel,#side{position:relative;flex:0 0 100%;box-sizing:border-box;s
   </section>
  </div>
  <div class="c2">
-  <section class="panel" id="today" hidden><div class="ph"><h2>Agenda</h2></div><div id="t-sub" hidden><h3 class="ssec">Today</h3><div class="strip" id="day" aria-hidden="true"></div><div id="agenda"></div><p class="note" id="anote" hidden></p></div><div id="c-sub" hidden><h3 class="ssec">Coming up</h3><div id="week"></div></div></section>
+  <section class="panel" id="today" hidden><div class="ph"><h2>Agenda</h2></div><div id="calf" hidden></div><div id="t-sub" hidden><h3 class="ssec">Today</h3><div class="strip" id="day" aria-hidden="true"></div><div id="agenda"></div><p class="note" id="anote" hidden></p></div><div id="c-sub" hidden><h3 class="ssec">Coming up</h3><div id="week"></div></div></section>
   <div class="stack" id="side"></div>
  </div>
 </main>
@@ -303,9 +309,22 @@ safe('header',()=>{
  $('foot').textContent=str(D.sources);
 });
 const DUR=(s,f)=>{if(!f)return '';const m=Math.round((hm(f)-hm(s))*60),h=Math.floor(m/60),r=m%60;return m<=0?'':(h?h+'h':'')+(h&&r?' ':'')+(r?r+'m':'')};
+const CALK=c=>{c=str(c).toLowerCase();return c==='kk'||c==='personal'?'family':c};
 const PIN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
-const AGROW=(title,where,s,f)=>`<div class="ag"><i class="agdot" aria-hidden="true"></i><div class="agm"><b>${esc(title)}</b>${where?`<small class="agw">${PIN}<span>${esc(where)}</span></small>`:''}</div><div class="agt">${fmtT(s).replace(/^(\d+) /,'$1:00 ')}${f?`<small>${DUR(s,f)}</small>`:''}</div></div>`;
-const LONGDAY=s=>{const W={Mon:'Monday',Tue:'Tuesday',Wed:'Wednesday',Thu:'Thursday',Fri:'Friday',Sat:'Saturday',Sun:'Sunday'},M={Jan:'January',Feb:'February',Mar:'March',Apr:'April',May:'May',Jun:'June',Jul:'July',Aug:'August',Sep:'September',Oct:'October',Nov:'November',Dec:'December'};return str(s).replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b\.?/,w=>W[w.slice(0,3)]).replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b\.?/,w=>M[w.slice(0,3)])};
+const AGROW=(title,where,s,f,cal)=>`<div class="ag" data-cal="${esc(CALK(cal))}"><i class="agdot" aria-hidden="true"></i><div class="agm"><b>${esc(title)}</b>${where?`<small class="agw">${PIN}<span>${esc(where)}</span></small>`:''}</div><div class="agt">${fmtT(s).replace(/^(\d+) /,'$1:00 ')}${f?`<small>${DUR(s,f)}</small>`:''}</div></div>`;
+const LONGDAY=s=>str(s).replace(/^\s*(\w{3})\w*\.?\s+(\d{1,2})\s+(\w{3})\w*\.?\s*$/,'$1 $2-$3');
+/* 2-Jan KK: quick switcher to filter which calendars show in the Agenda. Items carry cal: lor | petrelis | family (kk counts as family). */
+const CALN={lor:'LORA',petrelis:'Petrelis',family:'Family'};
+function calFilter(){const box=$('calf');if(!box)return;const all=[...document.querySelectorAll('#today [data-cal]')],have=[...new Set(all.map(e=>e.dataset.cal).filter(c=>CALN[c]))];
+ let off=[];try{off=JSON.parse(localStorage.getItem('kbCalOff')||'[]')}catch(e){}
+ const apply=()=>{all.forEach(e=>e.classList.toggle('calhide',off.includes(e.dataset.cal)));
+  document.querySelectorAll('#week .agd').forEach(b=>{let n=b.nextElementSibling,vis=false;while(n&&!n.classList.contains('agd')){if(!n.classList.contains('calhide'))vis=true;n=n.nextElementSibling}b.classList.toggle('calhide',!vis)});
+  const ta=$('agenda');if(ta){const any=[...ta.children].some(e=>!e.classList.contains('calhide'));ta.classList.toggle('calhide',!any);const ts=$('t-sub');if(ts)ts.classList.toggle('calhide',!any&&ta.children.length>0)}
+  box.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(!off.includes(b.dataset.c))))};
+ if(have.length<2){box.hidden=true;off=[];apply();return}
+ box.innerHTML=['lor','petrelis','family'].filter(c=>have.includes(c)).map(c=>`<button type="button" data-c="${c}" aria-pressed="true">${CALN[c]}</button>`).join('');box.hidden=false;
+ box.onclick=e=>{const b=e.target.closest('button[data-c]');if(!b)return;const c=b.dataset.c;off=off.includes(c)?off.filter(x=>x!==c):[...off,c];try{localStorage.setItem('kbCalOff',JSON.stringify(off))}catch(x){}apply()};
+ apply()}
 safe('today',()=>{
  $('t-sub').hidden=true;$('day').hidden=false;$('anote').hidden=true;$('day').innerHTML='';$('agenda').innerHTML='';
  if(!D.agenda.length){const n=str(D.agendaNote);if(n&&!/\b(free|clear|nothing|no (events|meetings|plans))\b/i.test(n)){$('anote').textContent=n;$('anote').hidden=false;$('day').hidden=true;$('t-sub').hidden=false}return}
@@ -316,19 +335,20 @@ safe('today',()=>{
  for(let t=a;t<=b;t+=step)h+=`<i class="tk" style="left:${pc(t)}"></i><span class="hr" style="left:${pc(t)}">${t===12?'12 PM':t===24?'12 AM':t<12?t+' AM':(t-12)+' PM'}</span>`;
  const lanes=[];const placed=D.agenda.map(e=>{const s=hm(e.start),f=e.end?hm(e.end):s+.5;let L=lanes.findIndex(x=>x<=s);if(L<0){L=lanes.length;lanes.push(f)}else lanes[L]=f;return{s,f,L}});
  const n=Math.max(1,lanes.length),H=44/n;
- h+=placed.map(p=>`<i class="blk" style="left:${pc(p.s)};width:calc(${pc(p.f)} - ${pc(p.s)});top:${(7+p.L*H).toFixed(1)}px;height:${(H-2).toFixed(1)}px"></i>`).join('');
+ h+=placed.map((p,k)=>`<i class="blk" data-cal="${esc(CALK(D.agenda[k].cal))}" style="left:${pc(p.s)};width:calc(${pc(p.f)} - ${pc(p.s)});top:${(7+p.L*H).toFixed(1)}px;height:${(H-2).toFixed(1)}px"></i>`).join('');
  const now=new Date(),nh=now.getHours()+now.getMinutes()/60;
  if(D.date===TODAY&&nh>=a&&nh<=b)h+=`<i class="now" style="left:${pc(nh)}"><span>Now</span></i>`;
  $('day').innerHTML=h;
- $('agenda').innerHTML=D.agenda.map(e=>AGROW(e.title,e.where,e.start,e.end)).join('');
+ $('agenda').innerHTML=D.agenda.map(e=>AGROW(e.title,e.where,e.start,e.end,e.cal)).join('');
  const n2=str(D.agendaNote);if(n2){$('anote').textContent=n2;$('anote').hidden=false}
- $('t-sub').hidden=false;
+ $('t-sub').hidden=false;calFilter();
 });
 safe('coming up',()=>{
  $('c-sub').hidden=true;$('today').hidden=$('t-sub').hidden;
  if(!D.week.length)return;
  const days=[];for(const e of D.week){let g=days.find(x=>x.day===e.day);if(!g){g={day:e.day,all:[],ev:[]};days.push(g)}(e.allDay?g.all:g.ev).push(e)}
- $('week').innerHTML=days.map(g=>`<div class="agd">${esc(LONGDAY(g.day))}</div>${g.all.length?`<div class="aga"><b>All Day:</b> ${g.all.map(e=>esc(e.title)).join(', ')}</div>`:''}${g.ev.sort((p,q)=>hm(p.time)-hm(q.time)).map(e=>AGROW(e.title,e.where,e.time,e.end)).join('')}`).join('');
+ $('week').innerHTML=days.map(g=>`<div class="agd">${esc(LONGDAY(g.day))}</div>${g.all.map(e=>`<div class="aga" data-cal="${esc(CALK(e.cal))}"><b>All Day:</b> ${esc(e.title)}</div>`).join('')}${g.ev.sort((p,q)=>hm(p.time)-hm(q.time)).map(e=>AGROW(e.title,e.where,e.time,e.end,e.cal)).join('')}`).join('');
+ calFilter();
  $('c-sub').hidden=false;$('today').hidden=false;
 });
  try{const c=JSON.parse(localStorage.getItem(CK)||'null');if(c&&c.date===D.date&&!prio&&!stats.length){prio=c.prio||null;stats=arr(c.stats)}}catch(e){}
@@ -486,7 +506,7 @@ function pmSettings(){const A=window.KookaburraAndroid,out=[],call=f=>()=>{pmClo
  if(A&&A.claudeSetup)out.push(['Claude in the Car',call('claudeSetup')]);
  if(document.getElementById('pl-acct'))out.push(['Sign out',()=>{const x=document.getElementById('pl-acct');if(x)x.click()}]);
  return out}
-const MINE='kookaburra-v39';window.kbMine=MINE;
+const MINE='kookaburra-v40';window.kbMine=MINE;
 const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
 const verLine=()=>{const v=appVer();return v?'App version '+v:HOSTED&&/\d+$/.test(MINE)?'Version '+MINE.match(/\d+$/)[0]:''};
 let updT=0;
