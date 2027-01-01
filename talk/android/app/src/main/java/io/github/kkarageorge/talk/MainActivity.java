@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
     title = text(20, INK); title.setTypeface(Typeface.DEFAULT_BOLD); title.setMaxLines(3); title.setEllipsize(TextUtils.TruncateAt.END); col.addView(title);
     state = text(15, INK); state.setPadding(0, dp(4), 0, dp(12)); state.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); col.addView(state);
     col.addView(player());
-    recent = column(); ScrollView mid = new ScrollView(this); mid.setVerticalFadingEdgeEnabled(true); mid.setFadingEdgeLength(dp(28)); mid.addView(recent); // fades out rather than cutting a row in half col.addView(mid, new LinearLayout.LayoutParams(-1, 0, 1));
+    recent = column(); ScrollView mid = new ScrollView(this); mid.setVerticalFadingEdgeEnabled(true); mid.setFadingEdgeLength(dp(28)); mid.addView(recent); col.addView(mid, new LinearLayout.LayoutParams(-1, 0, 1)); // fades out rather than cutting a row in half
     paste = button("Paste Link", "Paste Link"); paste.setOnClickListener(v -> paste());
     LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(dp(180), dp(56)); pp.topMargin = dp(12); col.addView(paste, pp);
     page.addView(col, new LinearLayout.LayoutParams(-1, 0, 1));

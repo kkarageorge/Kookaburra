@@ -49,12 +49,14 @@ adb shell input -d "$D" keyevent KEYCODE_DPAD_RIGHT; sleep 2; adb shell input -d
 await "phone says: Paused in the car" 5; adb shell input -d 0 tap 1100 1500; sleep 2; adb exec-out screencap -p > talk-paused.png; w=$(see)
 play=$(echo "$w" | box Play); more=$(echo "$w" | box "Forward 10 seconds"); less=$(echo "$w" | box "Back 10 seconds"); b=$(echo "$w" | box "Place in the video"); over=$(echo "$w" | box "Carry On in YouTube")
 echo "play $play / forward $more / back $less / bar $b / over $over"; adb logcat -c
+echo "$w" | grep -q "Recent" || bad "the list of recent videos is missing"
 hit $play; await "phone asks cmd..play" 5; await "phone says: Playing in the car" 5
 hit $play; await "phone asks cmd..pause" 5; await "phone says: Paused in the car" 5
 hit $play; hit $more; await "phone asks cmd..skip.,10" 5; hit $less; await "phone asks cmd..skip.,-10" 5
 set -- $b; [ $# -ge 4 ] || { bad "no bar"; set -- 52 611 1196 754; }
 adb shell input -d 0 swipe $((($1 + $3) / 4)) $((($2 + $4) / 2)) $((($1 + $3) / 2)) $((($2 + $4) / 2)) 600; await "phone asks cmd..seek.,(2[6-9]|3[0-3])[0-9]" 5; sleep 2; adb exec-out screencap -p > talk-seek.png
 # handing over to the YouTube app before driving off
+adb shell pm grant com.google.android.youtube android.permission.POST_NOTIFICATIONS 2>/dev/null # or its question covers the video
 adb logcat -c; hit $over; await "hand over $V1 at (2[6-9]|3[0-3])[0-9]" 5; await "phone says: Paused in the car" 5; sleep 4; adb exec-out screencap -p > talk-over.png
 if adb shell pm list packages | grep -q "com.google.android.youtube$"; then adb shell dumpsys activity activities | grep -i resumed | grep -q com.google.android.youtube && echo "YouTube opened" || bad "YouTube didn't open"; else echo "NOTE: no YouTube app on this emulator"; fi
 adb shell am start -W --display 0 -n $P/.MainActivity --ez quiet true
