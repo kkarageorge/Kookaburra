@@ -58,9 +58,9 @@ public class CarActivity extends Activity {
 
   /** The car moved off, or something else is on the car screen. */
   @Override protected void onStop() {
-    shown = false; clock.removeCallbacks(tick); Store.onCar = null; Store.remote = null; Store.playing = false; Store.car("");
+    shown = false; clock.removeCallbacks(tick); Store.onCar = null; Store.remote = null; Store.playing = false; keep(); Store.car(""); // place first: the phone reads it when it hears
     if (web != null) { run("cmd('pause')"); web.onPause(); }
-    keep(); android.util.Log.i(Store.TAG, "car screen hidden, " + id + " paused at " + at);
+    android.util.Log.i(Store.TAG, "car screen hidden, " + id + " paused at " + at);
     super.onStop();
   }
   @Override protected void onDestroy() { clock.removeCallbacksAndMessages(null); drop(); super.onDestroy(); }

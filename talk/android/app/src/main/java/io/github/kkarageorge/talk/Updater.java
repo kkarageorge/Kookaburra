@@ -24,19 +24,25 @@ import org.json.JSONObject;
  *  (update found), false (up to date) or null (couldn't check). */
 class Updater {
   static final String RELEASE = "https://api.github.com/repos/kkarageorge/Kookaburra/releases/tags/talk";
+  // 1-Jan-2027: asked first, because GitHub allows only 60 release look-ups an hour per internet address, and mobile networks share addresses
+  static final String FILES = "https://github.com/kkarageorge/Kookaburra/releases/download/talk/";
   static final String ACTION = "io.github.kkarageorge.talk.INSTALL_STATUS";
 
   static void check(Activity a, java.util.function.Consumer<Boolean> say) {
     new Thread(() -> {
       try {
-        JSONObject r = new JSONObject(new String(get(RELEASE), "UTF-8"));
         long latest = 0; String apk = null;
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("versionCode:\\s*(\\d+)").matcher(r.optString("body"));
-        if (m.find()) latest = Long.parseLong(m.group(1));
-        JSONArray as = r.optJSONArray("assets");
-        for (int i = 0; as != null && i < as.length(); i++) {
-          JSONObject o = as.getJSONObject(i);
-          if (o.optString("name").endsWith(".apk")) apk = o.optString("browser_download_url");
+        try { latest = Long.parseLong(new String(get(FILES + "version.txt"), "UTF-8").trim()); apk = FILES + "Talk.apk"; }
+        catch (Exception e) { // releases up to 24 have no version.txt
+          android.util.Log.i(Store.TAG, "version.txt: " + e.getMessage());
+          JSONObject r = new JSONObject(new String(get(RELEASE), "UTF-8"));
+          java.util.regex.Matcher m = java.util.regex.Pattern.compile("versionCode:\\s*(\\d+)").matcher(r.optString("body"));
+          if (m.find()) latest = Long.parseLong(m.group(1));
+          JSONArray as = r.optJSONArray("assets");
+          for (int i = 0; as != null && i < as.length(); i++) {
+            JSONObject o = as.getJSONObject(i);
+            if (o.optString("name").endsWith(".apk")) apk = o.optString("browser_download_url");
+          }
         }
         long mine = a.getPackageManager().getPackageInfo(a.getPackageName(), 0).getLongVersionCode();
         if (Store.test(a, a.getIntent(), "newest")) mine = latest; // emulator check only
@@ -51,7 +57,7 @@ class Updater {
               .setPositiveButton("Update", (d, w) -> install(a, url))
               .setNegativeButton("Later", null).show();
         });
-      } catch (Exception e) { tell(a, say, null); }
+      } catch (Exception e) { android.util.Log.w(Store.TAG, "couldn't check for updates: " + e.getMessage()); tell(a, say, null); }
     }).start();
   }
 

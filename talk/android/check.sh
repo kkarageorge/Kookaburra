@@ -46,14 +46,20 @@ adb shell am start -W --display "$D" -n $P/.CarActivity; await "player state 1 a
 await "phone says: Playing in the car" 5; adb exec-out screencap -p > talk-playing.png # (the reader looks at the car screen here, so check the log)
 adb shell input -d "$D" keyevent KEYCODE_DPAD_RIGHT; sleep 2; adb shell input -d "$D" keyevent KEYCODE_DPAD_CENTER; await "player state 2 at 1[12]" 5
 # the phone's own buttons (found while paused, when the screen is still), then dragging the bar to about halfway through the 10 minutes
-await "phone says: Paused in the car" 5; adb shell input -d 0 tap 1100 1500; sleep 2; adb exec-out screencap -p > talk-paused.png; w=$(see)
-play=$(echo "$w" | box Play); more=$(echo "$w" | box "Forward 10 seconds"); less=$(echo "$w" | box "Back 10 seconds"); b=$(echo "$w" | box "Place in the video")
-echo "play $play / forward $more / back $less / bar $b"; adb logcat -c
+await "phone says: Paused in the car" 5; adb shell input -d 0 tap 1100 1600; sleep 2; adb exec-out screencap -p > talk-paused.png; w=$(see)
+play=$(echo "$w" | box Play); more=$(echo "$w" | box "Forward 10 seconds"); less=$(echo "$w" | box "Back 10 seconds"); b=$(echo "$w" | box "Place in the video"); over=$(echo "$w" | box "Carry On in YouTube")
+echo "play $play / forward $more / back $less / bar $b / over $over"; adb logcat -c
+echo "$w" | grep -q "Recent" || bad "the list of recent videos is missing"
 hit $play; await "phone asks cmd..play" 5; await "phone says: Playing in the car" 5
 hit $play; await "phone asks cmd..pause" 5; await "phone says: Paused in the car" 5
 hit $play; hit $more; await "phone asks cmd..skip.,10" 5; hit $less; await "phone asks cmd..skip.,-10" 5
 set -- $b; [ $# -ge 4 ] || { bad "no bar"; set -- 52 611 1196 754; }
 adb shell input -d 0 swipe $((($1 + $3) / 4)) $((($2 + $4) / 2)) $((($1 + $3) / 2)) $((($2 + $4) / 2)) 600; await "phone asks cmd..seek.,(2[6-9]|3[0-3])[0-9]" 5; sleep 2; adb exec-out screencap -p > talk-seek.png
+# handing over to the YouTube app before driving off
+adb shell pm grant com.google.android.youtube android.permission.POST_NOTIFICATIONS 2>/dev/null # or its question covers the video
+adb logcat -c; hit $over; await "hand over $V1 at (2[6-9]|3[0-3])[0-9]" 5; await "phone says: Paused in the car" 5; sleep 4; adb exec-out screencap -p > talk-over.png
+if adb shell pm list packages | grep -q "com.google.android.youtube$"; then adb shell dumpsys activity activities | grep -i resumed | grep -q com.google.android.youtube && echo "YouTube opened" || bad "YouTube didn't open"; else echo "NOTE: no YouTube app on this emulator"; fi
+adb shell am start -W --display 0 -n $P/.MainActivity --ez quiet true
 adb shell am start -W --display "$D" -a android.settings.SETTINGS -f 0x18000000; await "paused at (2[6-9]|3[0-4])[0-9]" 15
 sleep 1; adb exec-out screencap -p > talk-away.png
 was=$(log | grep -oE "paused at [0-9]+" | tail -1 | grep -oE "[0-9]+"); sleep 8; adb logcat -c
@@ -65,9 +71,9 @@ log | grep Cockatoo | sed 's/^/STANDIN /'
 # opened on the car by the phone's icon
 adb shell am force-stop $P; adb logcat -c; adb shell am start -W --display "$D" -n $P/.MainActivity --ez quiet true; await "car screen on display $D" 15
 adb shell settings delete global overlay_display_devices; sleep 2
-menu() { adb logcat -c; adb shell am start -W -S --display 0 -n $P/.MainActivity --ez menuTest true $3; await "update check: $2" 30; sleep 1; adb exec-out screencap -p > "talk-$1.png"; }
+menu() { adb logcat -c; adb shell am start -W -S --display 0 -n $P/.MainActivity --ez menuTest true $3; await "update check: $2" 30 || log | grep -E "version.txt|couldn.t check"; sleep 1; adb exec-out screencap -p > "talk-$1.png"; }
 menu newer "Update found" ""; menu latest "You're up to date" "--ez newest true"
 tap "Car Setup"; adb exec-out screencap -p > talk-setup.png; see | grep -q "Unknown sources" || bad "Car Setup didn't open"
 log > talk-log.txt; log | grep -q FATAL && bad "crashed"
-for f in talk-home talk-ready talk-embed talk-car talk-new talk-playing talk-paused talk-seek talk-away talk-latest talk-setup; do echo "PNG $f $(base64 -w0 $f.png)"; done
+for f in talk-home talk-ready talk-embed talk-car talk-new talk-playing talk-paused talk-seek talk-over talk-away talk-latest talk-setup; do echo "PNG $f $(base64 -w0 $f.png)"; done
 [ $ok = 1 ] && echo "Cockatoo check passed" || exit 1

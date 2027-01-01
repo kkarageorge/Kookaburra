@@ -45,6 +45,7 @@ jobs:
           gh release view talk >/dev/null 2>&1 || gh release create talk --latest=false --title "Cockatoo for Android" --notes "$NOTES"
           gh release edit talk --title "Cockatoo for Android" --notes "$NOTES"
           gh release upload talk Talk.apk --clobber
+          echo "${{ github.run_number }}" > version.txt; gh release upload talk version.txt --clobber # after the app itself, so no phone is sent to an old one
   # A second screen on the emulator stands in for the car. Android Auto itself can only be tried in the car.
   emulator-check:
     runs-on: ubuntu-latest

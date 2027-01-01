@@ -2,6 +2,7 @@ package io.github.kkarageorge.talk;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
@@ -11,6 +12,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.content.res.ColorStateList;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.Display;
@@ -48,7 +50,7 @@ public class MainActivity extends Activity {
     title = text(20, INK); title.setTypeface(Typeface.DEFAULT_BOLD); title.setMaxLines(3); title.setEllipsize(TextUtils.TruncateAt.END); col.addView(title);
     state = text(15, INK); state.setPadding(0, dp(4), 0, dp(12)); state.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); col.addView(state);
     col.addView(player());
-    recent = column(); ScrollView mid = new ScrollView(this); mid.addView(recent); col.addView(mid, new LinearLayout.LayoutParams(-1, 0, 1));
+    recent = column(); ScrollView mid = new ScrollView(this); mid.setVerticalFadingEdgeEnabled(true); mid.setFadingEdgeLength(dp(28)); mid.addView(recent); col.addView(mid, new LinearLayout.LayoutParams(-1, 0, 1)); // fades out rather than cutting a row in half
     paste = button("Paste Link", "Paste Link"); paste.setOnClickListener(v -> paste());
     LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(dp(180), dp(56)); pp.topMargin = dp(12); col.addView(paste, pp);
     page.addView(col, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -131,7 +133,22 @@ public class MainActivity extends Activity {
     less = button("\u221210 s", "Back 10 seconds"); less.setOnClickListener(v -> ask("cmd('skip',-10)"));
     more = button("+10 s", "Forward 10 seconds"); more.setOnClickListener(v -> ask("cmd('skip',10)"));
     for (Button b : new Button[]{play, less, more}) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(b == play ? 120 : 88), dp(52)); p.rightMargin = dp(10); row.addView(b, p); }
-    player.addView(row); return player;
+    player.addView(row);
+    Button over = button("Carry On in YouTube", null); over.setOnClickListener(v -> handOver()); paint(over, false, true);
+    LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(dp(316), dp(52)); op.topMargin = dp(10); player.addView(over, op); // as wide as the three above it
+    return player;
+  }
+
+  /** For driving off (1-Jan-2027). Android Auto closes the car screen, and YouTube lets only its own app play with no
+   *  picture showing (Premium), so the video moves there at the same spot. */
+  private void handOver() {
+    List<Store.Video> l = Store.all(this); if (l.isEmpty()) return;
+    String id = l.get(0).id; int at = Store.at; Store.playing = false; ask("cmd('pause')");
+    android.util.Log.i(Store.TAG, "hand over " + id + " at " + at);
+    try {
+      startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + id + (at > 0 ? "&t=" + at + "s" : ""))).setPackage("com.google.android.youtube").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+      Toast.makeText(this, "Lock the phone and the sound carries on", Toast.LENGTH_LONG).show();
+    } catch (ActivityNotFoundException e) { problem = "The YouTube app isn't on this phone."; tick(); }
   }
 
   private void ask(String js) { problem = ""; if (Store.remote != null) { Store.remote.accept(js); } tick(); }
