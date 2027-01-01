@@ -460,7 +460,7 @@ function pmSettings(){const A=window.KookaburraAndroid,out=[],call=f=>()=>{pmClo
  if(A&&A.claudeSetup)out.push(['Claude in the Car',call('claudeSetup')]);
  if(document.getElementById('pl-acct'))out.push(['Sign out',()=>{const x=document.getElementById('pl-acct');if(x)x.click()}]);
  return out}
-const MINE='kookaburra-v34';window.kbMine=MINE;
+const MINE='kookaburra-v35';window.kbMine=MINE;
 const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
 const verLine=()=>{const v=appVer();return v?'App version '+v:HOSTED&&/\d+$/.test(MINE)?'Version '+MINE.match(/\d+$/)[0]:''};
 let updT=0;
@@ -587,7 +587,7 @@ withClaude(c=>{
   db.collection(C('done')).onSnapshot(s=>{clearTimeout(lt);setAlert('db','');const n={},k={};s.docs.forEach(d=>{const v=d.data();if(v&&v.done)n[d.id]=v;else if(v&&(v.dismissed||v.snooze))k[d.id]=v});done=n;skip=k;draw();arrived('done')},()=>{clearTimeout(lt);arrived('done');setAlert('db','Your saved ticks couldn\'t load.')});
   db.collection(C('inbox')).onSnapshot(s=>{const n={};s.docs.map(d=>d.data()).filter(v=>v&&v.date===D.date).sort((p,q)=>p.at<q.at?-1:1).forEach(v=>{n[v.item_id]=v.status==='done'?'Claude: '+(v.reply||'done'):v.status==='seen'?'Claude has it':'Sent to Claude'});sent=n;setAlert('inbox','');draw()},()=>setAlert('inbox','Claude\'s replies to your notes couldn\'t load.'));
   db.collection(C('priorities')).onSnapshot(s=>{const d=s.docs.find(x=>x.id==='today'),v=d&&d.data();const its=v&&fresh(v)?arr(v.items).filter(x=>x&&x.itemId&&x.t).map(x=>({...x,itemId:String(x.itemId),t:String(x.t)})):[];prio=its.length?{asof:str(v.asof),date:str(v.date),items:its}:null;setAlert('prio','');saveCache();draw();arrived('priorities')},()=>{arrived('priorities');setAlert('prio','Top priorities couldn\'t load.')});
-  db.collection(C('stats')).onSnapshot(s=>{const order={petrelis:1,lor:2,numbat:3,adrev:4,tcg:5};stats=s.docs.map(d=>({id:d.id,v:d.data()})).filter(({v})=>overdue(v)||(fresh(v)&&(arr(v.lines).length||arr(v.items).length))).sort((p,q)=>(order[p.id]||9)-(order[q.id]||9));setAlert('stats','');saveCache();draw();arrived('stats')},()=>{arrived('stats');setAlert('stats','Project updates couldn\'t load.')});
+  db.collection(C('stats')).onSnapshot(s=>{const order={petrelis:1,lor:2,numbat:3,zoe:3.5,adrev:4,tcg:5};stats=s.docs.map(d=>({id:d.id,v:d.data()})).filter(({v})=>overdue(v)||(fresh(v)&&(arr(v.lines).length||arr(v.items).length))).sort((p,q)=>(order[p.id]||9)-(order[q.id]||9));setAlert('stats','');saveCache();draw();arrived('stats')},()=>{arrived('stats');setAlert('stats','Project updates couldn\'t load.')});
  }).catch(()=>{clearTimeout(lt);reveal();setAlert('db','Your saved ticks couldn\'t load.')});
  c.use('room').then(r=>{room=r;if(r)recheck()}).catch(()=>{});
 });
