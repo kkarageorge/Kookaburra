@@ -24,6 +24,8 @@ b,strong,h1,h2,h3{font-weight:600}
 a{color:var(--accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .b,.ovn,.sum,.tx b,.tx small,.ev b,.ev small,.ph h2{overflow-wrap:anywhere}
+.st>.wx{position:relative;padding-right:58px}
+.wxi{position:absolute;top:10px;right:10px;width:42px;height:42px}
 .ag{display:grid;grid-template-columns:4px minmax(0,1fr) auto;gap:0 12px;align-items:stretch;padding:9px 12px;border-top:1px solid var(--div);min-height:44px}
 #agenda>.ag:first-child,.agd+.ag{border-top:0}
 .agdot{width:4px;border-radius:2px;background:var(--accent);min-height:22px}
@@ -426,9 +428,17 @@ function lateLine(v){const t=new Date(v.checkedAt);let w='';try{w=(localDay(t)==
 const appOk=u=>{const m=/^([a-z][a-z0-9+.-]*):/i.exec(u||'');return !!m&&!['http','https','javascript','file','content','intent','data','vbscript','blob'].includes(m[1].toLowerCase())};
 document.addEventListener('click',ev=>{const a=ev.target.closest('a[data-app]');if(!a)return;const B=window.KookaburraAndroid;if(B&&typeof B.openApp==='function'){ev.preventDefault();B.openApp(a.dataset.app,a.href)}},true);
 const openTile={},openGrp={};
+const WXI={sun:'<circle cx="24" cy="24" r="9" fill="#F4B400"/><g stroke="#F4B400" stroke-width="3" stroke-linecap="round"><path d="M24 4v6M24 38v6M4 24h6M38 24h6M9.9 9.9l4.2 4.2M33.9 33.9l4.2 4.2M9.9 38.1l4.2-4.2M33.9 14.1l4.2-4.2"/></g>',
+hot:'<circle cx="24" cy="24" r="10" fill="#E8590C"/><g stroke="#F59F00" stroke-width="3" stroke-linecap="round"><path d="M24 3v6M24 39v6M3 24h6M39 24h6M9.2 9.2l4.2 4.2M34.6 34.6l4.2 4.2M9.2 38.8l4.2-4.2M34.6 13.4l4.2-4.2"/></g>',
+cloud:'<path d="M14 36h21a8 8 0 0 0 0-16 11 11 0 0 0-21-2 9 9 0 0 0 0 18z" fill="#B0B7BF"/>',
+partly:'<circle cx="17" cy="17" r="8" fill="#F4B400"/><g stroke="#F4B400" stroke-width="3" stroke-linecap="round"><path d="M17 2v4M2 17h4M6.4 6.4l2.8 2.8M27.6 6.4l-2.8 2.8"/></g><path d="M16 40h20a8 8 0 0 0 0-16 11 11 0 0 0-20-2 9 9 0 0 0 0 18z" fill="#B0B7BF"/>',
+rain:'<path d="M14 30h21a8 8 0 0 0 0-16 11 11 0 0 0-21-2 9 9 0 0 0 0 18z" fill="#9AA3AD"/><g stroke="#1C7ED6" stroke-width="3" stroke-linecap="round"><path d="M16 35l-2 6M25 35l-2 6M34 35l-2 6"/></g>',
+storm:'<path d="M14 30h21a8 8 0 0 0 0-16 11 11 0 0 0-21-2 9 9 0 0 0 0 18z" fill="#7D8790"/><path d="M26 30l-6 9h5l-3 8 9-11h-5l3-6z" fill="#F4B400"/>',
+wind:'<g stroke="#6C8EAD" stroke-width="3" stroke-linecap="round" fill="none"><path d="M6 18h24a5 5 0 1 0-5-5M6 26h32a5 5 0 1 1-5 5M6 34h16"/></g>'};
+const WX=k=>WXI[k]?`<svg class="wxi" viewBox="0 0 48 48" aria-hidden="true">${WXI[k]}</svg>`:'';
 function tileBlocks(id,lines,part){if(!lines.length)return'';const groups=[];lines.forEach((l,li)=>{const s=str(l.section)||(lines.some(x=>str(x.section))?'':'Summary');const g=groups[groups.length-1];if(g&&g.s===s)g.items.push([l,li]);else groups.push({s,items:[[l,li]]})});
  return (part==='first'?groups.slice(0,1):part==='rest'?groups.slice(1):groups).map(g=>{const n=g.items.length,cols=n===4?4:n>=3?3:Math.max(n,1),op=openTile[id];
-  const tiles=g.items.map(([l,li])=>{const ch=change(l)||'<em></em>',dt=arr(l.detail).length>0,o=dt&&op===li;return `<div${dt?` class="tap${o?' on':''}" role="button" tabindex="0" data-tile="${esc(id)}:${li}" aria-expanded="${o}" aria-label="${esc(l.label)}: ${esc(String(l.value))}. ${o?'Hide':'Show'} the list"`:''}><span>${esc(l.label)}</span><b>${esc(fmtVal(l.value))}</b>${ch.includes('<i>')?ch:ch+'<i></i>'}<u>${spark(l.spark)}</u></div>`}).join('');
+  const tiles=g.items.map(([l,li])=>{const ch=change(l)||'<em></em>',dt=arr(l.detail).length>0,o=dt&&op===li;return `<div${dt?` class="tap${o?' on':''}${WXI[l.icon]?' wx':''}" role="button" tabindex="0" data-tile="${esc(id)}:${li}" aria-expanded="${o}" aria-label="${esc(l.label)}: ${esc(String(l.value))}. ${o?'Hide':'Show'} the list"`:WXI[l.icon]?' class="wx"':''}>${WX(l.icon)}<span>${esc(l.label)}</span><b>${esc(fmtVal(l.value))}</b>${ch.includes('<i>')?ch:ch+'<i></i>'}<u>${spark(l.spark)}</u></div>`}).join('');
   const mine=g.items.some(([,li])=>li===op);
   return `${g.s?`<h3 class="ssec">${esc(g.s)}</h3>`:''}<div class="st${n===4?' n4':n===3?' n3':n===1?' n1':''}" style="--n:${cols}">${tiles}</div>${mine?tileList(id,lines):''}${part==='rest'?`<ul class="rows sx" data-sec="${esc(g.s)}"></ul>`:''}`}).join('')}
 function tileList(id,lines){const li=openTile[id];if(li==null||!lines[li]||!arr(lines[li].detail).length)return'';const l=lines[li];
@@ -512,7 +522,7 @@ function pmSettings(){const A=window.KookaburraAndroid,out=[],call=f=>()=>{pmClo
  if(A&&A.claudeSetup)out.push(['Claude in the Car',call('claudeSetup')]);
  if(document.getElementById('pl-acct'))out.push(['Sign out',()=>{const x=document.getElementById('pl-acct');if(x)x.click()}]);
  return out}
-const MINE='kookaburra-v41';window.kbMine=MINE;
+const MINE='kookaburra-v42';window.kbMine=MINE;
 const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
 const verLine=()=>{const v=appVer();return v?'App version '+v:HOSTED&&/\d+$/.test(MINE)?'Version '+MINE.match(/\d+$/)[0]:''};
 let updT=0;
