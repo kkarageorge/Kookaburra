@@ -15,7 +15,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** Today's briefing as something a person would say, one point at a time (31-Dec, KK: "like its a person giving me a
- *  briefing, not a list of bullet points"). Next track skips a point.
+ *  briefing, not a list of bullet points"). These points feed the voice briefing (VoiceBrief) and the morning message;
+ *  the phone's own voice no longer reads them out (retired 2-Jan-2027).
  *  Claude writes the script with each refresh (kb-speech/today: {date, points:[{id, title, ids:[to-do ids], say}]}). Points whose
  *  to-dos are ticked, dismissed or gone since are left out, and to-dos added since are put in. Without a script for today the
  *  points are worded here instead. The household-finance card is never read out loud (passengers can hear it). */
