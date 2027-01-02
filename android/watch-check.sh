@@ -7,7 +7,10 @@ want() { for _ in $(seq 1 60); do log > watch-log.txt; grep -q "FATAL EXCEPTION"
 adb install -r android/wear/build/outputs/apk/debug/wear-debug.apk || exit 1
 adb shell input keyevent WAKEUP; adb logcat -c
 adb shell am start -W -n $P/personal.cartalk.watch.TalkActivity >/dev/null
-want "STARTING: Opening Claude" "one push asks for Claude straight away"
+want "LISTEN" "one push and the watch listens straight away"
+adb shell input keyevent BACK; adb shell input keyevent BACK; adb logcat -c
+adb shell am start -W -n $P/personal.cartalk.watch.TalkActivity --ez live true >/dev/null
+want "STARTING: Opening Claude" "live voice mode asks the phone for Claude"
 want "PROBLEM: " "without a phone it says so instead of waiting"
 adb shell cmd package query-activities -a android.intent.action.ASSIST -c android.intent.category.DEFAULT | grep -q "$P" && echo "ok: can be picked for press and hold" || { echo "FAILED: not offered as assistant"; exit 1; }
 # the words must be on the screen itself, not only in the log: the emulated watch shows its own "Starting" page for a while
@@ -19,7 +22,7 @@ shot() {
 }
 shot talking 'TALKING|Listening|Tap to stop'
 shot problem 'PROBLEM|Couldn’t start|Turn on the helper in Kookaburra'
-shot projects 'chan_A PMO|chan_B Finances|chan_C Bowerbird|new New chat' list 'Write to PMO'
+shot projects 'chan_A PMO|chan_B Finances|chan_C Bowerbird|new New chat' list 'Live voice on phone'
 shot reply 'DONE|Added. Your next card is the watch app, and nothing else needs you today.' reply
 echo "Watch check passed"
 for f in watch-talking watch-problem watch-projects watch-reply; do echo "PNG $f $(base64 -w0 $f.png)"; done

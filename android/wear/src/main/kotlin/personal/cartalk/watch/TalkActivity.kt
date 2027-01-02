@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.util.Log
 import android.view.Gravity
@@ -28,10 +29,11 @@ import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.Wearable
 
 /**
- * One push: opening this asks Kookaburra on the phone to start Claude's voice mode in the project chosen for the watch.
- * The first screen is one button, stop or start again. Below it: write a message instead (the watch's own dictation or
- * keyboard, with the reply read aloud), and the other projects. It buzzes once when Claude is ready or has answered, twice if something went wrong.
- * It holds no microphone and no internet permission: Claude is on the phone.
+ * One push and the watch listens: its own dictation turns the words into text, Kookaburra on the phone sends them to Claude
+ * in the project chosen for the watch, and the reply is shown and read aloud here. Below that button: Claude's live voice
+ * mode on the phone, typing, and the other projects. It buzzes once when Claude is ready or has answered, twice if
+ * something went wrong. It holds no microphone and no internet permission: the watch's own screens listen, and Claude is
+ * on the phone.
  */
 class TalkActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
@@ -88,7 +90,7 @@ class TalkActivity : Activity() {
         heardList("") // writing to Claude works before the list is in
         // Coming back from the recent apps, or rebuilt by the watch, is not a push.
         val again = saved != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        if (again) show("", "Claude", "One moment") else pushed(intent)
+        if (again) show("", "", "") else pushed(intent)
         ask(PROJECTS, quiet = true)
     }
 
@@ -130,10 +132,12 @@ class TalkActivity : Activity() {
         }
         closeChat()
         home.scrollTo(0, 0)
-        start("")
+        if (test && intent.getBooleanExtra("live", false)) return start("")
+        show("", "", "")
+        speak()
     }
 
-    // ---- talking ----
+    // ---- live voice mode, on the phone ----
 
     /** [project] is an id from the list, or empty for the one the phone has chosen for the watch. */
     private fun start(project: String) {
@@ -148,7 +152,7 @@ class TalkActivity : Activity() {
                 ask(STOP)
             }
             "STOPPING" -> {}
-            else -> start(id)
+            else -> speak()
         }
     }
 
@@ -189,8 +193,10 @@ class TalkActivity : Activity() {
             if (now == "TALKING") buzz(0, 120) else if (now == "PROBLEM") buzz(0, 60, 120, 60)
         }
         phase = now
-        title.text = big
-        hint.text = small
+        // nothing is running on the phone: the button listens
+        val quiet = now.isEmpty() || (now == "IDLE" && small == "Tap to talk")
+        title.text = if (quiet) name.replaceFirstChar { it.uppercase() }.ifEmpty { "Claude" } else big
+        hint.text = if (quiet) "Tap to speak" else small
         circle.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(if (now == "PROBLEM") RED else GOLD)
@@ -210,8 +216,10 @@ class TalkActivity : Activity() {
         if (projects.isNotEmpty() && projects.none { it.first == id }) choose(projects[0])
         Log.i("ClaudeWatch", "LIST: ${projects.size}")
         more.removeAllViews()
-        more.addView(row(if (name.isEmpty()) "Write to Claude" else "Write to $name", GOLD) { write() })
-        if (projects.size > 1) more.addView(label(14f, GREY).apply { text = "Talk in"; setPadding(0, dp(10), 0, dp(2)) })
+        if (phase.isEmpty() || phase == "IDLE") show(phase, "", "Tap to talk")
+        more.addView(row("Live voice on phone", GOLD) { live() })
+        more.addView(row("Type a message", DARK) { write() })
+        if (projects.size > 1) more.addView(label(14f, GREY).apply { text = "Speak to"; setPadding(0, dp(10), 0, dp(2)) })
         if (projects.size > 1) for (project in projects) more.addView(row(project.second, DARK) { picked(project, words) })
     }
 
@@ -228,12 +236,34 @@ class TalkActivity : Activity() {
         choose(project)
         heardList(list)
         home.smoothScrollTo(0, 0)
-        start(id)
+        speak()
     }
 
-    // ---- a written message ----
+    /** Claude's own voice mode. The sound and the microphone are the phone's or its earbuds'. */
+    private fun live() {
+        home.smoothScrollTo(0, 0)
+        if (phase != "STARTING" && phase != "TALKING" && phase != "STOPPING") start(id)
+    }
 
-    /** The watch's own screen for dictating or typing. */
+    // ---- a message, spoken or typed ----
+
+    /** The watch's own listening screen. Without one, its screen for writing, which can usually dictate too. */
+    private fun speak() {
+        hush() // or it would hear its own voice
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, if (name.isEmpty()) "Speak to Claude" else "Speak to $name")
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, SPOKEN)
+            Log.i("ClaudeWatch", "LISTEN")
+        } catch (_: ActivityNotFoundException) {
+            Log.i("ClaudeWatch", "LISTEN: no such screen")
+            write()
+        }
+    }
+
+    /** The watch's own screen for typing. */
     private fun write() {
         hush() // or it would dictate its own voice
         val input = RemoteInput.Builder(WORDS).setLabel(if (name.isEmpty()) "Message Claude" else "Message $name").build()
@@ -241,7 +271,7 @@ class TalkActivity : Activity() {
         RemoteInputIntentHelper.putRemoteInputsExtra(intent, listOf(input))
         try {
             @Suppress("DEPRECATION")
-            startActivityForResult(intent, 1)
+            startActivityForResult(intent, TYPED)
         } catch (_: ActivityNotFoundException) {
             step = "PROBLEM"
             heardReply("PROBLEM\nThis watch has no screen for writing")
@@ -253,12 +283,14 @@ class TalkActivity : Activity() {
         @Suppress("DEPRECATION")
         super.onActivityResult(request, result, data)
         justAsked = true
-        words = data?.let(RemoteInput::getResultsFromIntent)?.getCharSequence(WORDS)?.toString()?.trim().orEmpty()
+        val said = if (request == SPOKEN) data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        else data?.let(RemoteInput::getResultsFromIntent)?.getCharSequence(WORDS)
+        words = said?.toString()?.trim().orEmpty()
         if (words.isEmpty()) return
         // Dictation mishears. There is a moment to call it back.
         step = "CONFIRM"
         chat(if (name.isEmpty()) "Sending to Claude" else "Sending to $name", words, "Cancel" to ::closeChat, "Send now" to ::send)
-        main.postDelayed(sendNow, 5000)
+        main.postDelayed(sendNow, 4000)
     }
 
     private fun send() {
@@ -281,8 +313,8 @@ class TalkActivity : Activity() {
             "SENDING" -> chat("Sending", words, "Close" to ::closeChat)
             "WAITING" -> chat("Claude is thinking", words, "Close" to ::closeChat)
             "READING" -> chat("Claude is answering", text, "Close" to ::closeChat)
-            "DONE" -> chat("Claude", text, "Reply" to ::write, "Read again" to { readAloud(text) }, "Close" to ::closeChat)
-            "PROBLEM" -> chat("Not sent", text, "Write again" to ::write, "Close" to ::closeChat)
+            "DONE" -> chat("Claude", text, "Reply" to ::speak, "Read again" to { readAloud(text) }, "Close" to ::closeChat)
+            "PROBLEM" -> chat("Not sent", text, "Try again" to ::speak, "Close" to ::closeChat)
             else -> return closeChat()
         }
         if (step != before) if (step == "DONE") { buzz(0, 120); readAloud(text) } else if (step == "PROBLEM") buzz(0, 60, 120, 60)
@@ -425,6 +457,8 @@ class TalkActivity : Activity() {
         const val LIST = "/talk/list"
         const val REPLY = "/talk/reply"
         const val WORDS = "words"
+        const val SPOKEN = 1
+        const val TYPED = 2
         val BUSY = setOf("SENDING", "WAITING", "READING")
         val GOLD = Color.rgb(0x6B, 0x54, 0x10)
         val CREAM = Color.rgb(0xF4, 0xF1, 0xE4)
