@@ -12,6 +12,7 @@ https://github.com/joshunrau/talk-to-claude. To take a later fix, compare with t
 - Ours: `ClaudePins` (projects pinned for KK from a chat, fetched by `Pins.java`, with short names for the car), `core/CarWords` (the words on the conversation screen, and project names by voice), `ClaudeTile` (what `BriefingService` uses), `ClaudeApp`, `ClaudeSetup` (the setup screen).
 - Watch (2-Jan-2027): `WatchLink`/`WatchService` start and stop a conversation when the watch app (`android/wear`) asks, and tell it
   the status (`core/WatchWords`). The watch has no microphone or internet permission: the sound is the phone's or its earbuds'.
+  It opens the first pinned project, or the one picked with Use on watch in `ClaudeSetup`, or a new chat (`Project.onWatch`).
   Same application id and signing key as the phone app, or Google won't pass the messages. Published in its own release, `watch`.
 
 Rules

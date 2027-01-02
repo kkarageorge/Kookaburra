@@ -115,7 +115,7 @@ class ClaudeSetup : Activity() {
         card("Pinned Projects") {
             addView(
                 quiet(
-                    "Each one gets its own button on the car screen. To add one yourself, copy the project's address from claude.ai in a " +
+                    "Each one gets its own button on the car screen, and your watch opens one of them. To add one yourself, copy the project's address from claude.ai in a " +
                         "browser, and type its name exactly as Claude shows it.",
                 ),
             )
@@ -216,12 +216,22 @@ class ClaudeSetup : Activity() {
 
     private fun showPins() {
         pins.removeAllViews()
+        val onWatch = Project.onWatch(app.options.pinned, app.options.watch)
         for (project in app.options.pinned) {
+            val watched = project.id == onWatch?.id
             pins.addView(text(project.name, bold = true))
+            if (watched) pins.addView(quiet("Your watch opens this one"))
             pins.addView(
                 LinearLayout(this).apply {
                     addView(button("Try it") { if (!talk.busy && !app.muse.busy) talk.start(fresh = true, project) })
                     addView(button("Unpin") { pin(app.options.pinned.filter { it.id != project.id }) })
+                },
+            )
+            // on its own row: three buttons don't fit the cover screen with larger text
+            pins.addView(
+                button(if (watched) "Take off watch" else "Use on watch") {
+                    app.options.watch = if (watched) "" else project.id
+                    showPins()
                 },
             )
         }

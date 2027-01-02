@@ -26,6 +26,11 @@ data class Project(val id: String, val name: String) {
         /** One project per line. Names never contain a line break, [from] removes them. */
         fun save(projects: List<Project>) = projects.joinToString("\n") { "${it.id} ${it.name}" }
 
+        /** The project the watch opens, or null for a new chat. Until one is chosen it is the first. If the chosen one
+         *  is no longer pinned, a new chat is safer than another project. */
+        fun onWatch(pinned: List<Project>, choice: String?): Project? =
+            if (choice == null) pinned.firstOrNull() else pinned.find { it.id == choice }
+
         fun load(saved: String): List<Project> = saved.lines().mapNotNull { line ->
             SAVED.matchEntire(line)?.let { Project(it.groupValues[1], it.groupValues[2]) }
         }

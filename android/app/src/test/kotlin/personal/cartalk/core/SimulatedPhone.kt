@@ -23,6 +23,7 @@ class SimulatedPhone(private val scope: CoroutineScope, private val now: () -> L
     override var screenOn = true
     override var autoResume = true
     override var pinned = emptyList<Project>()
+    override var watch: String? = null
     override var inPhoneCall = false
     var inCar = true
     var handsFree = true

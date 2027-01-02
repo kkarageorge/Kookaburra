@@ -182,4 +182,14 @@ class ProjectTest {
         const val CHAN = "chan_01AbCdEfGhJkMnPqRsTuVwXy"
         const val ID = "0191a2b3-c4d5-6789-abcd-ef0123456789"
     }
+
+    @Test
+    fun theWatchOpensTheFirstPinUntilAnotherIsChosen() {
+        val pins = listOf(Project("chan_A", "First"), Project("chan_B", "Second"))
+        assertEquals("First", Project.onWatch(pins, null)?.name)
+        assertEquals("Second", Project.onWatch(pins, "chan_B")?.name)
+        assertEquals(null, Project.onWatch(pins, "chan_Gone"))
+        assertEquals(null, Project.onWatch(pins, ""))
+        assertEquals(null, Project.onWatch(emptyList(), null))
+    }
 }

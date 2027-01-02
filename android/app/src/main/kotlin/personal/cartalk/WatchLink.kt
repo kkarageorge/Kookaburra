@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.launch
+import personal.cartalk.core.Project
 import personal.cartalk.core.Talk.Phase
 import personal.cartalk.core.WatchWords
 
@@ -34,7 +35,7 @@ object WatchLink {
             START -> {
                 Report.add("Watch: start")
                 if (app.muse.state.value.phase.let { it != Phase.IDLE && it != Phase.PROBLEM }) return tell(WatchWords.museOn)
-                app.talk.start(fresh = true) // does nothing if a conversation is already running
+                app.talk.start(fresh = true, Project.onWatch(app.options.pinned, app.options.watch)) // does nothing if a conversation is already running
             }
             STOP -> {
                 Report.add("Watch: stop")
@@ -51,7 +52,7 @@ object WatchLink {
                     emit(it)
                     it.busy || it.phase == Phase.STOPPING
                 }
-                .map(WatchWords::of)
+                .map { state -> WatchWords.of(state, state.project?.let { ClaudePins.label(context, it) }) }
                 .distinctUntilChanged()
                 .collect { tell(it) }
         }
