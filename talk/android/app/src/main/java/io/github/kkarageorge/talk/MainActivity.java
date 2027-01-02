@@ -56,7 +56,7 @@ public class MainActivity extends Activity {
     page.addView(col, new LinearLayout.LayoutParams(-1, 0, 1));
 
     FrameLayout root = new FrameLayout(this); root.setBackgroundColor(Color.WHITE); root.addView(page, new FrameLayout.LayoutParams(-1, -1));
-    menu = new Drawer(this, root); menu.item("Play in the Car", true, null); menu.item("Car Setup", false, this::setup);
+    menu = new Drawer(this, root); menu.item("Play in the Car", Drawer.PLAY, true, null); menu.item("Car Setup", Drawer.CAR, false, this::setup);
     root.setOnApplyWindowInsetsListener((v, in) -> {
       android.graphics.Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
       v.setPadding(i.left, i.top, i.right, i.bottom); return WindowInsets.CONSUMED; });

@@ -18,13 +18,14 @@ import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
 /** The menu all KK's apps share: it slides in from the left, the X sits where the menu button was, and Check for updates
- *  (with how the check went) is at the bottom. No Sign out: this app has no account. Sizes match #pm-drawer in Kookaburra's index.html. */
+ *  (version at the right, or how the check went) is at the bottom. No Sign out: this app has no account.
+ *  2-Jan KK (G33): a simple list with one line icon per row; sizes match #pm-drawer in Platypus's index.html. */
 final class Drawer {
-  static final int MENU = 0, CLOSE = 1, CHECK = 2;
+  static final int MENU = 0, CLOSE = 1, CHECK = 2, PLAY = 3, CAR = 4;
   private final Activity a;
   private final View veil;
   private final LinearLayout panel, items;
-  private final TextView status;
+  private final TextView status, problem;
   private final View update;
   private final Runnable late = () -> tell("Couldn't check. Try again.", false);
   private final int wide;
@@ -41,18 +42,18 @@ final class Drawer {
     wide = Math.min(dp(300), Math.round(a.getResources().getDisplayMetrics().widthPixels * .82f));
     panel.addView(header(a, CLOSE, v -> close()), new LinearLayout.LayoutParams(-1, dp(56)));
     panel.addView(line(a), new LinearLayout.LayoutParams(-1, 1));
-    items = new LinearLayout(a); items.setOrientation(LinearLayout.VERTICAL); items.setPadding(0, dp(8), 0, 0);
+    items = new LinearLayout(a); items.setOrientation(LinearLayout.VERTICAL); items.setPadding(0, dp(4), 0, 0);
     panel.addView(items, new LinearLayout.LayoutParams(-1, 0, 1));
     panel.addView(line(a), new LinearLayout.LayoutParams(-1, 1));
-    TextView label = row("Check for updates", false); label.setBackground(null);
-    label.setCompoundDrawablesRelativeWithIntrinsicBounds(new Lines(CHECK, a.getResources().getDisplayMetrics().density), null, null, null); label.setCompoundDrawablePadding(dp(10));
-    status = new TextView(a); status.setTextSize(13); status.setTextColor(Color.rgb(0x61, 0x61, 0x61)); status.setPadding(dp(50), 0, dp(18), dp(12));
-    status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-    LinearLayout box = new LinearLayout(a); box.setOrientation(LinearLayout.VERTICAL); box.addView(label); box.addView(status);
+    TextView label = row("Check for updates", CHECK, false); label.setBackground(null);
+    status = small(); status.setPadding(0, 0, dp(16), 0);
+    problem = small(); problem.setPadding(dp(54), 0, dp(16), dp(10)); problem.setText("Couldn't check. Try again."); problem.setVisibility(View.GONE);
+    LinearLayout top = new LinearLayout(a); top.setGravity(Gravity.CENTER_VERTICAL); top.addView(label, new LinearLayout.LayoutParams(0, -2, 1)); top.addView(status);
+    LinearLayout box = new LinearLayout(a); box.setOrientation(LinearLayout.VERTICAL); box.addView(top); box.addView(problem);
     box.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.argb(24, 0, 0, 0)), new ColorDrawable(Color.WHITE), null));
     box.setOnClickListener(v -> look()); update = box;
     panel.addView(box, new LinearLayout.LayoutParams(-1, -2));
-    panel.setPadding(0, 0, 0, dp(8));
+    panel.setPadding(0, 0, 0, dp(2));
     root.addView(panel, new FrameLayout.LayoutParams(wide, -1, Gravity.LEFT));
   }
 
@@ -72,13 +73,18 @@ final class Drawer {
 
   static View line(Activity a) { View v = new View(a); v.setBackgroundColor(MainActivity.LINE); return v; }
 
-  void item(String label, boolean current, Runnable go) {
-    TextView v = row(label, current); v.setOnClickListener(x -> { close(); if (go != null) go.run(); }); items.addView(v);
+  void item(String label, int icon, boolean current, Runnable go) {
+    TextView v = row(label, icon, current); v.setOnClickListener(x -> { close(); if (go != null) go.run(); }); items.addView(v);
   }
 
-  private TextView row(String label, boolean current) {
+  private TextView small() {
+    TextView v = new TextView(a); v.setTextSize(13); v.setTextColor(Color.rgb(0x61, 0x61, 0x61)); v.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); return v;
+  }
+
+  private TextView row(String label, int icon, boolean current) {
     TextView v = new TextView(a); v.setText(label); v.setTextSize(17); v.setTextColor(MainActivity.INK); v.setGravity(Gravity.CENTER_VERTICAL);
-    v.setMinHeight(dp(52)); v.setPadding(dp(18), 0, dp(18), 0); v.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+    v.setMinHeight(dp(46)); v.setPadding(dp(18), 0, dp(16), 0);
+    v.setCompoundDrawablesRelativeWithIntrinsicBounds(new Lines(icon, a.getResources().getDisplayMetrics().density), null, null, null); v.setCompoundDrawablePadding(dp(14)); v.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
     android.graphics.drawable.Drawable fill = new ColorDrawable(Color.WHITE);
     if (current) {
       v.setTypeface(Typeface.DEFAULT_BOLD); v.setSelected(true);
@@ -91,7 +97,7 @@ final class Drawer {
 
   void open() {
     if (open) return;
-    open = true; if (update.isEnabled()) status.setText(version());
+    open = true; if (update.isEnabled()) { status.setText(version()); problem.setVisibility(View.GONE); }
     veil.setVisibility(View.VISIBLE); panel.setVisibility(View.VISIBLE); panel.setTranslationX(-wide);
     panel.animate().translationX(0).setDuration(200).withEndAction(null);
     a.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back);
@@ -105,37 +111,50 @@ final class Drawer {
   }
 
   void look() {
-    update.setEnabled(false); status.setText("Checking…"); status.postDelayed(late, 20000);
+    update.setEnabled(false); problem.setVisibility(View.GONE); status.setText("Checking…"); status.postDelayed(late, 20000);
     Updater.check(a, found -> {
       if (update.isEnabled()) return; // answered after we gave up
       if (found == null) tell("Couldn't check. Try again.", false);
       else if (found) tell("Update found", true);
-      else tell("You're up to date \u00b7 " + version(), false);
+      else tell("Up to date", false);
     });
   }
 
   private void tell(String s, boolean shut) {
-    status.removeCallbacks(late); update.setEnabled(true); status.setText(s);
+    boolean failed = s.startsWith("Couldn't"); // too long for the right-hand side, so it gets a line of its own
+    status.removeCallbacks(late); update.setEnabled(true); status.setText(failed ? version() : s); problem.setVisibility(failed ? View.VISIBLE : View.GONE);
     android.util.Log.i(Store.TAG, "update check: " + s);
     if (shut) close();
   }
 
   private String version() {
-    try { return "App version " + a.getPackageManager().getPackageInfo(a.getPackageName(), 0).getLongVersionCode(); } catch (Exception e) { return ""; }
+    try { return "v" + a.getPackageManager().getPackageInfo(a.getPackageName(), 0).getLongVersionCode(); } catch (Exception e) { return ""; }
   }
 
   private int dp(int n) { return Math.round(n * a.getResources().getDisplayMetrics().density); }
 
-  /** Three lines, an X or a circular arrow, drawn the same as in the other apps (24-unit pictures). */
+  /** The line icons, drawn the same as in the other apps (24-unit pictures). */
   private static final class Lines extends android.graphics.drawable.Drawable {
     private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path(); private final int size;
     Lines(int icon, float d) {
-      size = Math.round((icon == CHECK ? 22 : 26) * d); float s = size / 24f;
-      p.setStyle(android.graphics.Paint.Style.STROKE); p.setStrokeWidth((icon == CHECK ? 2.2f : 2.4f) * s); p.setStrokeJoin(android.graphics.Paint.Join.ROUND); p.setStrokeCap(android.graphics.Paint.Cap.ROUND); p.setColor(MainActivity.INK);
+      size = Math.round((icon >= CHECK ? 22 : 26) * d); float s = size / 24f;
+      p.setStyle(android.graphics.Paint.Style.STROKE); p.setStrokeWidth((icon >= CHECK ? 1.8f : 2.4f) * s); p.setStrokeJoin(android.graphics.Paint.Join.ROUND); p.setStrokeCap(android.graphics.Paint.Cap.ROUND); p.setColor(MainActivity.INK);
       if (icon == CHECK) {
         path.addArc(4 * s, 4 * s, 20 * s, 20 * s, 0, 315); path.lineTo(20 * s, 9 * s);
         path.moveTo(20 * s, 4 * s); path.lineTo(20 * s, 9 * s); path.lineTo(15 * s, 9 * s);
+        return;
+      }
+      if (icon == PLAY) {
+        path.addRoundRect(3 * s, 5 * s, 21 * s, 19 * s, 3 * s, 3 * s, Path.Direction.CW);
+        path.moveTo(10.5f * s, 9.2f * s); path.lineTo(10.5f * s, 14.8f * s); path.lineTo(15 * s, 12 * s); path.close();
+        return;
+      }
+      if (icon == CAR) {
+        path.moveTo(5 * s, 11 * s); path.lineTo(6.6f * s, 6 * s); path.lineTo(17.4f * s, 6 * s); path.lineTo(19 * s, 11 * s);
+        path.addRoundRect(3 * s, 11 * s, 21 * s, 17 * s, s, s, Path.Direction.CW);
+        for (float x : new float[]{6, 18}) { path.moveTo(x * s, 17 * s); path.lineTo(x * s, 19 * s); }
+        for (float x : new float[]{7, 17}) { path.moveTo(x * s, 14 * s); path.lineTo((x + .1f) * s, 14 * s); }
         return;
       }
       float[][] l = icon == MENU ? new float[][]{{4, 6, 20, 6}, {4, 12, 20, 12}, {4, 18, 20, 18}} : new float[][]{{6, 6, 18, 18}, {18, 6, 6, 18}};
