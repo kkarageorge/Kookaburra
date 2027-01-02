@@ -77,6 +77,7 @@ final class ClaudeTest {
             BriefingService.claudePinsChanged();
           } catch (Exception e) { Log.e(T, "week " + e); }
         }
+        else if (d.equals("watchcall")) personal.cartalk.WatchCall.INSTANCE.start(c);
         else if (d.equals("setup")) a.startActivity(new Intent(a, personal.cartalk.ClaudeSetup.class));
         else if (d.equals("pin")) {
           try { Pins.use(c, new org.json.JSONObject("{\"number\":1,\"items\":[{\"name\":\"Test Project\",\"link\":\"https://claude.ai/code/project/chan_TestProject1\",\"icon\":\"ghost\",\"label\":\"Testing\",\"work\":true},{\"name\":\"Not a project\",\"link\":\"https://example.com/x\"}]}")); }

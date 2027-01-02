@@ -7,6 +7,9 @@
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
   <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
+  <!-- only for the test in WatchCall.kt: a call to nobody, with its sound on the watch -->
+  <uses-permission android:name="android.permission.MANAGE_OWN_CALLS"/>
+  <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
   <queries>
     <!-- Claude voice mode in the car: see kotlin/personal/cartalk/README.md -->
     <package android:name="com.anthropic.claude"/>
@@ -36,6 +39,10 @@
         android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
       <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
       <meta-data android:name="android.accessibilityservice" android:resource="@xml/claude_helper"/>
+    </service>
+    <service android:name="personal.cartalk.WatchCallService" android:exported="true"
+        android:permission="android.permission.BIND_TELECOM_CONNECTION_SERVICE">
+      <intent-filter><action android:name="android.telecom.ConnectionService"/></intent-filter>
     </service>
     <!-- the watch's button: Google Play services delivers these only from our own app on KK's paired watch -->
     <service android:name="personal.cartalk.WatchService" android:exported="true">

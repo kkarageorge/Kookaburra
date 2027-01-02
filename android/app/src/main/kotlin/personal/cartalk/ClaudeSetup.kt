@@ -1,7 +1,9 @@
 package personal.cartalk
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -39,6 +41,8 @@ class ClaudeSetup : Activity() {
     private lateinit var testButton: TextView
     private lateinit var museButton: TextView
     private lateinit var pins: LinearLayout
+    private lateinit var watchResult: TextView
+    private lateinit var watchButton: TextView
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -112,6 +116,20 @@ class ClaudeSetup : Activity() {
                 if (app.muse.busy) app.muse.stop() else if (!talk.busy) app.muse.start()
             }.also(::addView)
         }
+        card("Test: Talk Through Your Watch") {
+            addView(quiet("Opens a call to nobody, moves its sound to your watch, then starts Claude. It may not work: Claude can ignore the watch."))
+            watchResult = text("").also(::addView)
+            watchButton = button("Start the test") {
+                when {
+                    WatchCall.running -> WatchCall.stop(context)
+                    talk.busy || app.muse.busy -> {}
+                    Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED ->
+                        requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 1)
+                    else -> WatchCall.start(context)
+                }
+                show()
+            }.also(::addView)
+        }
         card("Pinned Projects") {
             addView(
                 quiet(
@@ -172,6 +190,11 @@ class ClaudeSetup : Activity() {
         }
     }
 
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, permissions, results)
+        if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) WatchCall.start(this)
+    }
+
     override fun onPause() {
         refreshing?.cancel()
         super.onPause()
@@ -205,6 +228,9 @@ class ClaudeSetup : Activity() {
         }
         testButton.text = if (claude.busy) "Stop" else "Talk to Claude"
         museButton.text = if (muse.busy) "Stop" else "Talk to Muse"
+        watchResult.text = WatchCall.result
+        watchResult.visibility = if (WatchCall.result.isEmpty()) View.GONE else View.VISIBLE
+        watchButton.text = if (WatchCall.running) "Stop the test" else "Start the test"
         museButton.visibility = if (app.phone.museInstalled) View.VISIBLE else View.GONE
     }
 
