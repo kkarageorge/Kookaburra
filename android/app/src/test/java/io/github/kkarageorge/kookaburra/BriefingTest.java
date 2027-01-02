@@ -22,6 +22,15 @@ public class BriefingTest {
   }
   static String all(Briefing b) { StringBuilder s = new StringBuilder(); for (Briefing.Point p : b.points) s.append('[').append(p.id).append("] ").append(p.text).append('\n'); return s.toString(); }
 
+  @Test public void dayOffSaysNothingAboutWork() {
+    String brief = BRIEF.replace("'summary'", "'dayType':'dayoff','summary'").replace("'week':[", "'week':[{'day':'Mon 9 Mar','time':'9 AM','title':'Site meeting','cal':'lor'},").replace("'agenda':[", "'agenda':[{'start':'10:00','title':'Site call','cal':'petrelis'},");
+    String stats = "{'lor':{'date':'2026-03-05','title':'Work','headline':'Site report due'},'adrev':{'date':'2026-03-05','title':'Ad Revenue','headline':'Views are up'}}";
+    String off = all(Briefing.build(j(brief), null, j("{}"), j(stats), null, DAY, LocalTime.of(7, 0)));
+    assertFalse(off, off.contains("form") || off.contains("Site") || off.contains("[card-lor]"));
+    assertTrue(off, off.contains("pay the bill") && off.contains("Basketball") && off.contains("[card-adrev]"));
+    String on = all(Briefing.build(j(BRIEF.replace("'week':[", "'week':[{'day':'Mon 9 Mar','time':'9 AM','title':'Site meeting','cal':'lor'},")), null, j("{}"), j(stats), null, DAY, LocalTime.of(7, 0)));
+    assertTrue(on, on.contains("form") && on.contains("Site meeting") && on.contains("[card-lor]"));
+  }
   @Test public void readsClaudesScript() {
     Briefing b = build("{}", "{}", SCRIPT, 7);
     assertTrue(b.scripted);
