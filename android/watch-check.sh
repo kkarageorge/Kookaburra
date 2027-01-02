@@ -18,10 +18,11 @@ shot() {
   adb shell input keyevent WAKEUP; adb logcat -c; open_sample "$2" "${3:-}"; if [ -n "${3:-}" ]; then want "LIST: " "$1 is asked for"; else want "${2%%|*}: " "$1 is asked for"; fi
   big=${4:-$(echo "$2" | cut -d'|' -f2)}
   for n in $(seq 1 20); do
-    # just after it starts, the emulated watch can put its own home page back on top (2-Jan-2027, main run 84)
-    [ $((n % 6)) = 0 ] && adb shell dumpsys window | grep mCurrentFocus | grep -q wearable.sysui && open_sample "$2" "${3:-}"
+    # just after it starts, the emulated watch can put its own home page on top for a moment (2-Jan-2027, main run 84).
+    # The app then asks the phone again when it comes back, as it should, and the made-up words are gone. So show them again.
+    [ $((n % 5)) = 0 ] && open_sample "$2" "${3:-}"
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml | grep -q "text=\"$big\"" && { sleep 2; adb exec-out screencap -p > watch-$1.png; echo "ok: $1 is on the screen"; return; }; sleep 1; done
-  echo "FAILED: $1 never reached the screen"; adb shell dumpsys window | grep mCurrentFocus; adb shell cat /sdcard/ui.xml | head -c 2000; exit 1
+  echo "FAILED: $1 never reached the screen"; adb shell dumpsys window | grep mCurrentFocus; adb shell cat /sdcard/ui.xml | grep -o 'text="[^"]*"' | sort -u; cat watch-log.txt | tail -20; exit 1
 }
 shot talking 'TALKING|Listening|Tap to stop'
 shot problem 'PROBLEM|Couldn’t start|Turn on the helper in Kookaburra'
