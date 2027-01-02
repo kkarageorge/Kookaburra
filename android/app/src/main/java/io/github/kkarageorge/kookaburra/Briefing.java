@@ -69,10 +69,13 @@ final class Briefing {
         JSONArray sa = x.optJSONArray("sameAs"); for (int k = 0; sa != null && k < sa.length(); k++) same.add(sa.optString(k));
       }
     }
+    // 2-Jan-2027 KK: on a day off (weekend, WA public holiday, leave) no LOR or Petrelis work is spoken at all
+    boolean dayOff = "dayoff".equals(d.optString("dayType"));
     String[][] groups = {{"work", "For work, "}, {"admin", "At home, "}, {"social", "On the social side, "}};
     List<List<String>> todoIds = new ArrayList<>();
     for (String[] g : groups) {
       List<String> ids = new ArrayList<>(); todoIds.add(ids);
+      if (dayOff && g[0].equals("work")) continue;
       JSONArray it = d.optJSONArray(g[0]);
       for (int i = 0; it != null && i < it.length(); i++) {
         JSONObject x = it.optJSONObject(i); if (x == null || x.optString("t").isEmpty()) continue;
@@ -133,6 +136,7 @@ final class Briefing {
     JSONArray ag = d.optJSONArray("agenda"); int seen = 0;
     for (int i = 0; ag != null && i < ag.length(); i++) {
       JSONObject x = ag.optJSONObject(i); if (x == null || x.optString("title").isEmpty()) continue;
+      if (dayOff && ("lor".equals(x.optString("cal")) || "petrelis".equals(x.optString("cal")))) continue;
       String w = clean(x.optString("where")), t = clean(x.optString("title"));
       b.points.add(new Point("agenda" + i, t, (seen++ == 0 ? "On the calendar today, you've got " : "Then there's ") + t + " at " + time(x.optString("start")) + (w.isEmpty() ? "." : ", at " + w + ".")));
     }
@@ -140,6 +144,7 @@ final class Briefing {
     JSONArray wk = d.optJSONArray("week"); StringBuilder up = new StringBuilder(); int ups = 0;
     for (int i = 0; wk != null && i < wk.length(); i++) {
       JSONObject x = wk.optJSONObject(i); if (x == null || x.optString("title").isEmpty()) continue;
+      if (dayOff && ("lor".equals(x.optString("cal")) || "petrelis".equals(x.optString("cal")))) continue;
       String w = clean(x.optString("where")), tm = clean(x.optString("time"));
       up.append(ups++ == 0 ? "Looking further ahead, on " : " Then on ").append(clean(x.optString("day"))).append(" it's ").append(clean(x.optString("title")))
           .append(tm.isEmpty() ? "" : " at " + tm).append(w.isEmpty() ? "." : ", at " + w + ".");
@@ -150,6 +155,7 @@ final class Briefing {
     String[] order = {"lor", "petrelis", "adrev", "tcg"}; Set<String> keys = new LinkedHashSet<>(java.util.Arrays.asList(order));
     if (stats != null) for (java.util.Iterator<String> it = stats.keys(); it.hasNext(); ) keys.add(it.next());
     for (String k : keys) {
+      if (dayOff && (k.equals("lor") || k.equals("petrelis"))) continue;
       JSONObject v = k.equals("numbat") || stats == null ? null : stats.optJSONObject(k); if (v == null) continue;
       try { if (LocalDate.parse(v.optString("date")).isBefore(today.minusDays(1))) continue; } catch (Exception e) { continue; }
       String hl = clean(v.optString("headline")), t = clean(v.optString("title", k)); if (hl.isEmpty()) continue;
