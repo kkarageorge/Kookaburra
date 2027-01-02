@@ -108,6 +108,14 @@ ul.rows{list-style:none;margin:0;padding:0}
 .when{color:var(--good);font-weight:600}
 .r.done .tx b,.r.done .tx small{color:var(--hint)}
 .r.done .tx b{text-decoration:line-through;text-decoration-color:var(--line)}
+/* 2-Jan KK: a ticked, dismissed or snoozed to-do collapses to one line */
+.r.done .tx small,.r.done .facts,.r.done .meta,.r.done .tell{display:none}
+.r.done .tx b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r.done .tx{display:flex;align-items:center;gap:8px;min-width:0}
+.r.skipd .tx b{text-decoration:none;flex:1;min-width:0}
+.r.skipd .tx{grid-column:2/-1}
+.r.skipd .sk{flex:none;font-size:13px;color:var(--hint)}
+.pb{flex:none;border:0;background:none;color:var(--accent);font:600 13px var(--font);min-height:40px;padding:0 4px;cursor:pointer}
 .r.info .tx b{color:var(--muted)}
 .rk{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:999px;background:var(--accent);color:var(--accent-fg);font-size:12px;font-weight:600;margin-right:8px;vertical-align:1px}
 .r.done .rk{background:var(--hint)}
@@ -119,7 +127,7 @@ ul.rows{list-style:none;margin:0;padding:0}
 .cb:checked::after{content:"";position:absolute;left:18px;top:13px;width:7px;height:13px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
 .cb:disabled{opacity:.6}
 .tell{width:44px;height:44px;border:0;background:none;color:#757575;border-radius:6px;display:grid;place-items:center;cursor:pointer;padding:0}
-.tell svg{width:18px;height:18px}
+.tell svg{width:20px;height:20px}
 .tell[aria-expanded=true]{background:var(--chip);color:var(--accent)}
 @media(hover:hover){.tell:hover{background:var(--chip)}.tell[aria-expanded=true]:hover{background:var(--chip)}.r:hover{background:var(--band)}}
 .r.open{background:var(--band)}
@@ -393,7 +401,7 @@ const change=l=>{let c=str(l.change).trim();if(!c)return '';const up=/^[+▲]/.t
  const m=c.match(/^([+\-]?\s*\$?\d[\d,.]*%?)\s+(.+)$/),head=m?m[1]:c,rest=m?m[2]:'';
  return `<em class="${tone}">${up?'▲ ':dn?'▼ ':''}${esc(head)}${tone?`<span class="sr"> (${tone})</span>`:''}</em>${rest?`<i>${esc(rest)}</i>`:''}`};
 
-const ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14.5h4.5"/></svg>';
+const ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>';
 const tellBtn=(key,t)=>`<button type="button" class="tell" data-tell="${esc(key)}" aria-expanded="${openKey===key}" aria-label="Tell Claude about: ${esc(t)}" title="Tell Claude">${ICON}</button>`;
 const when=iso=>{try{const d=new Date(iso);return 'Done '+(localDay(d)===TODAY?'':d.toLocaleDateString('en-AU',{weekday:'short'})+' ')+d.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'}).toUpperCase()}catch(e){return 'Done'}};
 
@@ -426,10 +434,12 @@ function drawPrio(){
  $('prio-as').textContent=asOf(prio);patch($('prio-list'),rows);box.hidden=false}
 function drawLists(){
  const hid=prioHide();let total=0,any=false;
- for(const[k,name] of SECS){const items=D[k].filter(x=>!hid.has(x.id)&&!(x.do&&!done[x.id]&&skipped(x.id)));
+ for(const[k,name] of SECS){const isSk=x=>x.do&&!done[x.id]&&skipped(x.id),items=D[k].filter(x=>!hid.has(x.id)&&!isSk(x)),skd=D[k].filter(x=>!hid.has(x.id)&&isSk(x));
   const todo=items.filter(x=>x.do&&!done[x.id]),info=items.filter(x=>!x.do),fin=items.filter(x=>x.do&&done[x.id]);total+=todo.length;
   const rows=[...todo,...info,...fin].map(x=>{const key='i:'+x.id,isDone=!!(x.do&&done[x.id]);if(x.do&&!isDone)skippable.add(key);reg.set(key,{id:x.id,t:x.t,d:x.d,section:name});
    return{key,nocb:!x.do,cls:(x.do?'':'info')+(isDone?' done':''),html:rowHTML(key,x,{tick:x.do?x.id:'',src:'list',done:isDone,link:CARDL(x.card)})}});
+  skd.forEach(x=>{const v=skip[x.id],sd=new Date(v.snooze+'T12:00'),lab=v.dismissed?'Dismissed':'Until '+(sd-Date.now()<6*864e5?sd.toLocaleDateString('en-AU',{weekday:'short'}):sd.toLocaleDateString('en-AU',{day:'numeric',month:'short'}));
+   rows.push({key:'s:'+x.id,nocb:false,cls:'done skipd',html:`<span></span><div class="tx"><b>${esc(x.t)}</b><span class="sk">${esc(lab)}</span><button type="button" class="pb" data-putback="${esc(x.id)}" aria-label="Put back: ${esc(x.t)}">Put back</button></div>`})});
   patch($(k),rows);$('g-'+k).hidden=!rows.length;$('n-'+k).textContent=todo.length?todo.length+' to do':'';if(rows.length)any=true}
  $('n-todo').textContent=total?total+' to do':'';$('todo').hidden=!any}
 function spark(a){const v=arr(a).map(Number).filter(x=>isFinite(x)).slice(-60);if(v.length<2)return'';const lo=Math.min(...v),hi=Math.max(...v),r=hi-lo||1,W=100,H=30,p=3;
@@ -558,7 +568,7 @@ function pmSettings(){const A=window.KookaburraAndroid,out=[],call=f=>()=>{pmClo
  if(A&&A.claudeSetup)out.push(['Claude in the Car',call('claudeSetup'),'car']);
  if(document.getElementById('pl-acct'))out.push(['Sign out',()=>{const x=document.getElementById('pl-acct');if(x)x.click()},'out']);
  return out}
-const MINE='kookaburra-v48';window.kbMine=MINE;
+const MINE='kookaburra-v49';window.kbMine=MINE;
 const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
 const verLine=()=>{const v=appVer();return v?'v'+v:HOSTED&&/\d+$/.test(MINE)?'v'+MINE.match(/\d+$/)[0]:''};
 let updT=0;
@@ -633,6 +643,8 @@ async function skipIt(how){
  const prev=skip[id];
  try{await db.doc(C('done')+'/'+id).set(v);skip[id]=v;openKey='';draw();toastUndo(msg,async()=>{try{if(prev)await db.doc(C('done')+'/'+id).set(prev);else await db.doc(C('done')+'/'+id).delete();if(prev)skip[id]=prev;else delete skip[id];draw();toast('Put back.')}catch(err){toast('Undo didn\'t save. Try again.',true)}})}
  catch(err){toast('That didn\'t save. Try again in a moment.',true)}}
+document.addEventListener('click',async ev=>{const b=ev.target.closest&&ev.target.closest('[data-putback]');if(!b)return;const id=b.dataset.putback,prev=skip[id];b.disabled=true;
+ try{await db.doc(C('done')+'/'+id).delete();delete skip[id];draw();toast('Put back.')}catch(err){b.disabled=false;if(prev)skip[id]=prev;toast('That didn\'t save. Try again in a moment.',true)}});
 askEl.addEventListener('click',ev=>{ev.stopPropagation();
  const sb=ev.target.closest('[data-skip]');if(sb){skipIt(sb.dataset.skip);return}
  if(ev.target.id==='ask-close')toggle(openKey);
