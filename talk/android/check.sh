@@ -72,7 +72,7 @@ log | grep Cockatoo | sed 's/^/STANDIN /'
 adb shell am force-stop $P; adb logcat -c; adb shell am start -W --display "$D" -n $P/.MainActivity --ez quiet true; await "car screen on display $D" 15
 adb shell settings delete global overlay_display_devices; sleep 2
 menu() { adb logcat -c; adb shell am start -W -S --display 0 -n $P/.MainActivity --ez menuTest true $3; await "update check: $2" 30 || log | grep -E "version.txt|couldn.t check"; sleep 1; adb exec-out screencap -p > "talk-$1.png"; }
-menu newer "Update found" ""; menu latest "You're up to date" "--ez newest true"
+menu newer "Update found" ""; menu latest "Up to date" "--ez newest true"
 tap "Car Setup"; adb exec-out screencap -p > talk-setup.png; see | grep -q "Unknown sources" || bad "Car Setup didn't open"
 log > talk-log.txt; log | grep -q FATAL && bad "crashed"
 for f in talk-home talk-ready talk-embed talk-car talk-new talk-playing talk-paused talk-seek talk-over talk-away talk-latest talk-setup; do echo "PNG $f $(base64 -w0 $f.png)"; done
