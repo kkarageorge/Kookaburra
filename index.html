@@ -86,6 +86,7 @@ main section.panel,#side{overscroll-behavior-y:contain}
 .st .go b::after{content:'\203A';color:var(--accent);margin-left:4px;font-weight:600}
 .dl .dlo{display:inline-block;margin:2px 12px 10px;font-size:14px}
 .lnk+.lnk{margin-left:14px}
+.crd{display:inline-flex;align-items:center;min-height:28px;padding:2px 9px;border:1px solid var(--line);border-radius:999px;font-size:13px;font-weight:600;color:var(--accent);text-decoration:none;font-variant-numeric:tabular-nums}.crd::after{content:'\203A';margin-left:4px}
 .cnt{font-size:13px;font-weight:600;color:var(--muted);background:var(--chip);border-radius:999px;padding:1px 9px;white-space:nowrap}
 .cnt:empty{display:none}
 .grp{font-size:13px;font-weight:600;color:var(--muted);background:var(--band);padding:6px 12px;border-bottom:1px solid var(--div);display:flex;justify-content:space-between;gap:8px}
@@ -421,7 +422,7 @@ function drawLists(){
  for(const[k,name] of SECS){const items=D[k].filter(x=>!hid.has(x.id)&&!(x.do&&!done[x.id]&&skipped(x.id)));
   const todo=items.filter(x=>x.do&&!done[x.id]),info=items.filter(x=>!x.do),fin=items.filter(x=>x.do&&done[x.id]);total+=todo.length;
   const rows=[...todo,...info,...fin].map(x=>{const key='i:'+x.id,isDone=!!(x.do&&done[x.id]);if(x.do&&!isDone)skippable.add(key);reg.set(key,{id:x.id,t:x.t,d:x.d,section:name});
-   return{key,nocb:!x.do,cls:(x.do?'':'info')+(isDone?' done':''),html:rowHTML(key,x,{tick:x.do?x.id:'',src:'list',done:isDone})}});
+   return{key,nocb:!x.do,cls:(x.do?'':'info')+(isDone?' done':''),html:rowHTML(key,x,{tick:x.do?x.id:'',src:'list',done:isDone,link:CARDL(x.card)})}});
   patch($(k),rows);$('g-'+k).hidden=!rows.length;$('n-'+k).textContent=todo.length?todo.length+' to do':'';if(rows.length)any=true}
  $('n-todo').textContent=total?total+' to do':'';$('todo').hidden=!any}
 function spark(a){const v=arr(a).map(Number).filter(x=>isFinite(x)).slice(-60);if(v.length<2)return'';const lo=Math.min(...v),hi=Math.max(...v),r=hi-lo||1,W=100,H=30,p=3;
@@ -434,6 +435,8 @@ const appOk=u=>{const m=/^([a-z][a-z0-9+.-]*):/i.exec(u||'');return !!m&&!['http
 // appLink is either the app's own address (numbat://, osprey://) or, for a web app such as Card Deals, its https page
 const HTTPS=u=>/^https:\/\//.test(u||''),HREF=x=>x?(HTTPS(x.link)?x.link:HTTPS(x.appLink)?x.appLink:''):'';
 const APPN={};
+// every to-do ties to a Platypus card (KK 2-Jan): its ID, opening that card
+const CARDL=k=>/^[A-Z]\d{1,4}$/.test(k||'')?`<a class="crd" href="https://kkarageorge.github.io/Platypus/#board?card=${k}" target="_blank" rel="noopener" aria-label="Open card ${k} in Platypus">${k}</a>`:'';
 const OPEN=(x,cls,def)=>HREF(x)?`<a class="${cls||'lnk'}" href="${esc(HREF(x))}" target="_blank" rel="noopener"${appOk(x.appLink)?` data-app="${esc(x.appLink)}"`:''}>${esc(str(x.linkText)||def||'Open')}</a>`:'';
 // a row with its own link (a listing) and a web-app page as appLink gets both
 const ALSO=(x,id)=>x&&HTTPS(x.link)&&HTTPS(x.appLink)&&x.appLink!==x.link?`<a class="lnk" href="${esc(x.appLink)}" target="_blank" rel="noopener">${esc('In '+(APPN[id]||'the app'))}</a>`:'';
@@ -537,7 +540,7 @@ function pmSettings(){const A=window.KookaburraAndroid,out=[],call=f=>()=>{pmClo
  if(A&&A.claudeSetup)out.push(['Claude in the Car',call('claudeSetup')]);
  if(document.getElementById('pl-acct'))out.push(['Sign out',()=>{const x=document.getElementById('pl-acct');if(x)x.click()}]);
  return out}
-const MINE='kookaburra-v44';window.kbMine=MINE;
+const MINE='kookaburra-v45';window.kbMine=MINE;
 const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
 const verLine=()=>{const v=appVer();return v?'App version '+v:HOSTED&&/\d+$/.test(MINE)?'Version '+MINE.match(/\d+$/)[0]:''};
 let updT=0;
