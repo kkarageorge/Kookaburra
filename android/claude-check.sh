@@ -44,7 +44,24 @@ want "StandIn *: voice off" "pause leaves voice mode"
 want "CAR state=2 title=Talk to Claude" "the car shows it has stopped"
 sleep 3; never "StandIn *: (WRONG|voice on)" "no other button was pressed and Claude stayed closed"
 
-step pin; want "claude:project:chan_TestProject1" "a pinned project appears in the car"
+# Muse: its own voice call, never at the same time as Claude
+adb install -r android/test-muse/build/outputs/apk/debug/test-muse-debug.apk || exit 1
+step claude:muse
+want "StandIn *: muse call on" "one tap opens Muse and starts its voice call"
+want "CAR state=3 title=Talking to Muse" "the car shows the Muse call"
+step pause
+want "StandIn *: muse call off" "pause hangs up on Muse"
+want "CAR state=2 title=Talk to Muse" "the car shows the call has ended"
+sleep 3; never "StandIn *: (WRONG|muse call on)" "nothing else in Muse was pressed and it stayed hung up"
+step play; want "StandIn *: muse call on" "play calls Muse again"
+want "CAR state=3 title=Talking to Muse" "and the car shows it"
+step claude:new; want "StandIn *: muse call off" "asking for Claude hangs up on Muse first"
+want "CAR state=3 title=Talking to Claude" "then Claude starts"
+step claude:muse; want "StandIn *: voice off" "asking for Muse closes Claude first"
+want "CAR state=3 title=Talking to Muse" "then Muse starts"
+step pause; want "CAR state=2 title=Talk to Muse" "and stops"
+# the tab as the car asks for it, now that Muse is installed
+step pin; want "\[claude:muse\] \[claude:project:chan_TestProject1" "Muse and a pinned project appear in the car"
 step claude:project:chan_TestProject1
 want "opened https://claude.ai/code/project/chan_TestProject1" "the project tile opens that project"
 want "CAR state=3 title=Test Project" "voice mode starts in the project"

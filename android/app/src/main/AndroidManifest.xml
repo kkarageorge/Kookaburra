@@ -11,6 +11,7 @@
     <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
     <!-- Claude voice mode in the car: see kotlin/personal/cartalk/README.md -->
     <package android:name="com.anthropic.claude"/>
+    <package android:name="com.facebook.aura"/><!-- Muse: its voice call from the car -->
     <package android:name="com.google.android.projection.gearhead"/>
   </queries>
   <application android:label="Kookaburra" android:icon="@mipmap/ic_launcher" android:allowBackup="false"

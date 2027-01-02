@@ -1,7 +1,7 @@
 package personal.cartalk.core
 
-/** The ways this app opens Claude. */
-enum class Opening { NEW_CHAT, CURRENT_CHAT, PROJECT, ASSISTANT }
+/** The ways this app opens Claude, and Muse: on its first screen, or as it was left. */
+enum class Opening { NEW_CHAT, CURRENT_CHAT, PROJECT, ASSISTANT, MUSE, MUSE_AGAIN }
 
 /** The phone and the Claude app on it. */
 interface Phone {

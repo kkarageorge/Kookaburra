@@ -89,8 +89,9 @@ public class BriefingService extends MediaBrowserServiceCompat {
         if (state == PlaybackStateCompat.STATE_PAUSED && !points.isEmpty() && !old()) resume(); else startFrom(ALL);
       }
       @Override public void onPlayFromMediaId(String id, Bundle extras) { startFrom(id); }
-      @Override public void onPlayFromSearch(String query, Bundle extras) { // "Hey Google, play Kookaburra", or "play Claude on Kookaburra"
-        startFrom(query != null && query.toLowerCase(java.util.Locale.ROOT).contains("claude") ? ClaudeTile.NEW : ALL);
+      @Override public void onPlayFromSearch(String query, Bundle extras) { // "Hey Google, play Kookaburra", or "play Claude (or Muse) on Kookaburra"
+        String q = query == null ? "" : query.toLowerCase(java.util.Locale.ROOT);
+        startFrom(q.contains("claude") ? ClaudeTile.NEW : q.contains("muse") ? ClaudeTile.MUSE : ALL);
       }
       @Override public void onPause() { if (claudeShown) claude.stop(); else pause(); }
       @Override public void onStop() { if (claudeShown) claude.stop(); else stopAll(); }
@@ -251,7 +252,11 @@ public class BriefingService extends MediaBrowserServiceCompat {
   }
 
   private void startFrom(String id) {
-    if (id.startsWith(ClaudeTile.PREFIX)) { startClaude(id); return; }
+    if (id.startsWith(ClaudeTile.PREFIX)) {
+      // Claude and Muse both use the microphone: the one that is running closes before the other starts
+      if (claude.mustCloseFirst(id)) { claudeShown = true; afterClaude = id; claude.stop(); return; }
+      startClaude(id); return;
+    }
     if (claudeShown && (claude.getBusy() || claude.getStopping())) { afterClaude = id; claude.stop(); return; }
     claudeShown = false;
     int mine = ++request; waiting = held = false;

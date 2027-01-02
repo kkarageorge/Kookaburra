@@ -7,5 +7,5 @@
     android:canRetrieveWindowContent="true"
     android:description="@string/claude_helper_description"
     android:notificationTimeout="0"
-    android:packageNames="com.anthropic.claude"
+    android:packageNames="com.anthropic.claude,com.facebook.aura"
     android:settingsActivity="personal.cartalk.ClaudeSetup" />
