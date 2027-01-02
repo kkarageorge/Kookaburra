@@ -4,7 +4,7 @@
 set -u
 P=io.github.kkarageorge.kookaburra
 H=$P/personal.cartalk.HelperService
-log() { adb logcat -d -s KookaburraTest:I StandIn:I TalkToClaude:I KookaburraAudio:I KookaburraPlayer:I AndroidRuntime:E; }
+log() { adb logcat -d -s KookaburraTest:I StandIn:I TalkToClaude:I KookaburraAudio:I AndroidRuntime:E; }
 fail() {
   echo "FAILED: $1"; log | tail -80
   echo "--- phone state"; adb devices; adb shell pidof $P; adb shell dumpsys window | grep mCurrentFocus; adb shell dumpsys activity processes | grep -A3 "$P" | head -12
@@ -21,6 +21,7 @@ adb shell am force-stop $P; adb logcat -c
 adb shell am start -W -n $P/.MainActivity --ez claudeTest true >/dev/null
 want "CAR menu tab:claude \[claude:new\] \[claude:brief\] \[claude:current\]" "Claude's buttons load without a sign-in or briefing"
 want "CAR menu root \[tab:claude\] \[tab:briefing\]" "the car menu has a Claude tab and a Briefing tab"
+want "CAR menu tab:briefing \[claude:brief\]" "the Briefing tab holds the voice briefing and nothing else (read-aloud retired 2-Jan-2027)"
 
 step claude:new
 want "error=When parked, turn on the helper in Kookaburra" "with the helper off, the car says what to do"
@@ -68,34 +69,10 @@ want "CAR state=3 title=Test Project" "voice mode starts in the project"
 adb logcat -c; adb shell am start -n com.anthropic.claude/testclaude.StandIn --es status Thinking... >/dev/null
 want "CAR state=3 title=Test Project .*sub=Thinking" "the car shows when Claude is thinking"
 step all
-want "StandIn *: voice off" "asking for the briefing closes Claude first"
-want "KookaburraAudio: state 7" "then the briefing starts (here: asks for sign-in)"
+want "KookaburraAudio: state 7" "a tile left over from the read-aloud briefing asks for the voice briefing (here: asks for sign-in)"
 step pin; sleep 2; never "CAR menu tab:claude" "the same list of pins is used only once"
 
-step say; want "CAR state=3 title=First Point .*sub=1 of 3" "the briefing starts on its first point"
-step next; want "CAR state=3 title=Second Point .*sub=2 of 3" "next track skips to the next point"
-step previous; want "CAR state=3 title=First Point" "previous track goes back a point"
-# what the car's own track buttons send
-adb logcat -c; adb shell media dispatch next >/dev/null || adb shell cmd media_session dispatch next; want "say 1/3" "the car's next button skips too"
-step pause; want "CAR state=2 title=Second Point" "pause holds its place"
-step play; want "say 1/3" "play carries on from that point"
-want "say 2/3" "one point runs on to the next by itself"
-want "CAR state=1" "it stops at the end"
-step previous; want "say 2/3" "previous track after the end reads the last point again"
-step next; want "CAR state=1" "next track on the last point ends the briefing"
-step next; want "say 0/3" "next track after the end starts from the first point"
-step pause; want "CAR state=2 title=First Point" "pause before a skip"
-step next; want "say 1/3" "next track while paused reads the next point"
-step sayapp; want "KookaburraPlayer: playing 1/3" "the phone app's page is told what is playing"
-step next; want "KookaburraPlayer: playing 2/3" "and follows a skip"
-step pause; want "KookaburraPlayer: paused" "and a pause"
-adb shell am start -W -n $P/.MainActivity >/dev/null; adb shell wm size 1248x1972; adb shell wm density 520; sleep 3
-step voice; want "voices found [1-9]" "the briefing voice list opens"
-sleep 2; adb exec-out screencap -p > voice-list.png
-step sample; want "KookaburraAudio: testing " "a voice's Test button plays it"
-step usevoice; want "KookaburraAudio: voice " "a chosen voice is used"
-step say; want "say 1/3" "the briefing reads with the chosen voice"
-adb shell wm size reset; adb shell wm density reset
+step pause; want "StandIn *: voice off" "pause still closes the conversation"
 adb shell pidof $P >/dev/null || fail "app is not running any more"
 echo "Claude check passed"
-for f in claude-setup claude-setup2 voice-list; do echo "PNG $f $(base64 -w0 $f.png)"; done
+for f in claude-setup claude-setup2; do echo "PNG $f $(base64 -w0 $f.png)"; done

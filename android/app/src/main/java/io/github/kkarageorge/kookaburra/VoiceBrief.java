@@ -11,7 +11,7 @@ import org.json.JSONObject;
 
 /** The voice briefing (2-Jan-2027, KK): the message typed into a new Claude chat before voice mode starts, so Claude
  *  can ring him with the rundown on the drive to work, one topic at a time, and wait for "yep, next". It holds the same
- *  points the phone voice reads (so the same privacy rules), the "more" layer for each one so a drill-down needs no
+ *  points as the morning message (Briefing, so the same privacy rules), the "more" layer for each one so a drill-down needs no
  *  looking up, and what he has said before about the briefing (kb-speech/prefs), which Claude adds to as it learns. */
 final class VoiceBrief {
   private VoiceBrief() {}

@@ -20,21 +20,17 @@ import java.util.Collections;
 import org.json.JSONObject;
 
 /** Kookaburra as an Android app: the live page (always the latest), plus the car parts that need an app:
- *  the briefing read aloud in Android Auto (BriefingService) and the morning message you can reply to (Morning). */
+ *  Claude voice mode and the voice briefing from the car menu (BriefingService) and the morning message you can reply to (Morning). */
 public class MainActivity extends Activity {
   static final String HOME = "https://kkarageorge.github.io/Kookaburra/";
   static final String ORIGIN = "https://kkarageorge.github.io";
   private WebView web;
   private boolean injected;
-  private Player player;
-  private static MainActivity shown;
 
   @SuppressLint("SetJavaScriptEnabled")
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
     web = new WebView(this);
-    shown = this;
-    player = new Player(this, j -> { if (web != null) web.evaluateJavascript("window.kbPlayer&&window.kbPlayer(" + j + ")", null); });
     web.setVerticalScrollBarEnabled(false);
     web.setHorizontalScrollBarEnabled(false);
     web.setBackgroundColor(Color.rgb(0xF5, 0xF5, 0xF5));
@@ -61,7 +57,7 @@ public class MainActivity extends Activity {
       }
       @Override public void onPageFinished(WebView v, String url) {
         if (!onSite(url)) return;
-        syncFromPage(); player.connect();
+        syncFromPage();
         // a sign-in can finish on the Platypus page (same sign-in): once it has, come back to Kookaburra
         Uri u = Uri.parse(url);
         if (u.getPath() != null && u.getPath().startsWith("/Platypus")) v.postDelayed(() -> {
@@ -81,10 +77,8 @@ public class MainActivity extends Activity {
       }); }
       // "Claude in the car" in the page's menu: only opens the setup screen, the page can't read or steer Claude
       @JavascriptInterface public void claudeSetup() { runOnUiThread(() -> startActivity(new Intent(MainActivity.this, personal.cartalk.ClaudeSetup.class))); }
-      // "Briefing Voice" in the page's menu
-      // the page's own player: start, play, pause, next, previous, stop. What it is doing comes back through window.kbPlayer
-      @JavascriptInterface public void player(String what) { runOnUiThread(() -> player.tell(what)); }
-      @JavascriptInterface public void briefingVoice() { runOnUiThread(() -> VoicePicker.show(MainActivity.this)); }
+      // 2-Jan-2027, KK: the read-aloud briefing is retired. With no player or briefingVoice here, the page hides
+      // its Play Briefing button and its Briefing Voice setting.
       @JavascriptInterface public long version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode(); } catch (Exception e) { return 0; } }
     }, "KookaburraAndroid");
     android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
@@ -141,9 +135,6 @@ public class MainActivity extends Activity {
     });
   }
 
-  /** Test copies only: the emulator's page may be offline, so it never asks for the player itself. */
-  static void playerTest() { if (shown != null) shown.player.connect(); }
-  @Override protected void onDestroy() { if (shown == this) shown = null; player.close(); super.onDestroy(); }
   @Override protected void onPause() { if (web != null && onSite(web.getUrl())) syncFromPage(); super.onPause(); }
   @Override protected void onResume() {
     super.onResume();
@@ -153,7 +144,7 @@ public class MainActivity extends Activity {
   @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
 
   /** Test copies only (never the signed release): the emulator check starts the app with --ez selfTest true. It builds the
-   *  spoken briefing and the morning message from a bundled sample (no sign-in on the emulator) and posts the message. */
+   *  briefing's points and the morning message from a bundled sample (no sign-in on the emulator) and posts the message. */
   private void selfTest() {
     if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return;
     if (getIntent() != null && getIntent().getBooleanExtra("claudeTest", false)) { ClaudeTest.start(this); return; }
