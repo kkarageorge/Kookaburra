@@ -23,6 +23,9 @@ interface Phone {
 
     /** Touches the middle of an element, for text that responds to touch but isn't marked as a button. */
     fun touch(node: UiNode): Boolean
+
+    /** Puts [text] in a text box on Claude's screen. False if it couldn't. */
+    fun type(node: UiNode, text: String): Boolean = false
     fun goBack()
 
     /**

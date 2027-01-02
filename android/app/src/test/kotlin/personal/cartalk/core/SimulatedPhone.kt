@@ -54,6 +54,15 @@ class SimulatedPhone(private val scope: CoroutineScope, private val now: () -> L
     var carTakesBack = false
     var musicDiesAfter = 700L
 
+    /** What is in the message box, and the message that was sent from it. */
+    var typed = ""
+        private set
+    var sent: String? = null
+        private set
+
+    /** How long Claude takes to answer a sent message. */
+    var replyTime = 4000L
+
     /** Claude is behind another app. */
     var hidden = false
 
@@ -193,6 +202,11 @@ class SimulatedPhone(private val scope: CoroutineScope, private val now: () -> L
                 if (voicePresses <= ignoredVoicePresses) return true
                 later(voiceStartTime) { openVoice() }
             }
+            Control.SEND -> {
+                sent = typed
+                typed = ""
+                later(replyTime) { show(Screen.CHAT) }
+            }
             Control.SESSION -> {
                 sessionPresses++
                 if (sessionPresses > ignoredSessionPresses) later(800) { show(Screen.SESSION) }
@@ -210,6 +224,12 @@ class SimulatedPhone(private val scope: CoroutineScope, private val now: () -> L
         return true
     }
 
+    override fun type(node: UiNode, text: String): Boolean {
+        if (seenScreen != screen || node.source != Control.BOX) return false
+        typed = text
+        return true
+    }
+
     override fun goBack() {
         backs++
         if (closesOnBack) hangUp()
@@ -219,7 +239,7 @@ class SimulatedPhone(private val scope: CoroutineScope, private val now: () -> L
         keptAwake = on
     }
 
-    private enum class Control { BANNER, END, VOICE, SESSION }
+    private enum class Control { BANNER, END, VOICE, SESSION, BOX, SEND }
 
     override fun claudeScreen(): ClaudeScreen {
         screenReads++
@@ -272,6 +292,14 @@ class SimulatedPhone(private val scope: CoroutineScope, private val now: () -> L
 
     private fun UiNode.addChatControls() {
         add(UiNode(label = "Attach", clickable = true, left = 60, top = 2200, right = 180, bottom = 2320))
+        add(UiNode(typed, editable = true, clickable = true, left = 200, top = 2200, right = 880, bottom = 2320, source = Control.BOX))
+        if (typed.isNotEmpty()) {
+            add(
+                UiNode(clickable = true, left = 900, top = 2200, right = 1020, bottom = 2320, source = Control.SEND)
+                    .add(UiNode(label = "Send message", left = 930, top = 2230, right = 990, bottom = 2290)),
+            )
+            return
+        }
         val voice =
             UiNode(clickable = true, left = 900, top = 2200, right = 1020, bottom = 2320, source = Control.VOICE)
         if (voiceButtonHasName) {

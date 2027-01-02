@@ -15,6 +15,8 @@ class UiNode(
     /** What the app says about its condition, such as "On". */
     val state: String = "",
     val selected: Boolean = false,
+    /** A text box. */
+    val editable: Boolean = false,
     /** The Android element this was copied from. */
     val source: Any? = null,
 ) {

@@ -19,7 +19,7 @@ adb install -r android/test-claude/build/outputs/apk/debug/test-claude-debug.apk
 adb shell wm dismiss-keyguard
 adb shell am force-stop $P; adb logcat -c
 adb shell am start -W -n $P/.MainActivity --ez claudeTest true >/dev/null
-want "CAR menu tab:claude \[claude:new\] \[claude:current\]" "Claude's buttons load without a sign-in or briefing"
+want "CAR menu tab:claude \[claude:new\] \[claude:brief\] \[claude:current\]" "Claude's buttons load without a sign-in or briefing"
 want "CAR menu root \[tab:claude\] \[tab:briefing\]" "the car menu has a Claude tab and a Briefing tab"
 
 step claude:new

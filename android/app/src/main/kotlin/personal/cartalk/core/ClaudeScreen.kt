@@ -89,6 +89,18 @@ class ClaudeScreen(private val roots: List<UiNode> = emptyList()) {
             .minByOrNull { it.area }
     }
 
+    /** The box where a message is typed. The lowest one wins, as the composer sits at the bottom. */
+    val messageBox: UiNode? get() = all.filter { it.editable && it.enabled }.maxByOrNull { it.centerY }
+
+    /** Sends what is in the message box. */
+    val sendButton: UiNode? get() = lowest(SEND)
+
+    /** A chat whose reply has finished (it has a Copy button) and that can start voice mode. */
+    val answered: ClaudeScreen? by lazy {
+        roots.firstOrNull { root -> root.hasMessages() && ClaudeScreen(listOf(root)).voiceButton != null }
+            ?.let { ClaudeScreen(listOf(it)) }
+    }
+
     /** The control that starts voice mode. The lowest one wins, so a chat message can't be taken for it. */
     val voiceButton: UiNode? get() = lowest(VOICE)
 
@@ -118,7 +130,7 @@ class ClaudeScreen(private val roots: List<UiNode> = emptyList()) {
     fun describeButtons(): String = buildString {
         appendLine("  New chat: ${newChat != null}, voice: $voiceOpen, resume banner: ${banner != null}")
         for (node in all) {
-            val name = node.controlName() ?: if (node.clickable) "(unknown)" else continue
+            val name = node.controlName() ?: if (node.editable) "Text box" else if (node.clickable) "(unknown)" else continue
             appendLine("  [${node.left},${node.top} ${node.width}x${node.height}] $name")
         }
     }
@@ -132,6 +144,7 @@ class ClaudeScreen(private val roots: List<UiNode> = emptyList()) {
         /** "Voice Mode" sits in a chat's message box; "Talk with Claude" on the home screen. */
         private val VOICE =
             setOf("voice mode", "talk with claude", "start voice mode", "use voice mode", "voice chat")
+        private val SEND = setOf("send", "send message", "submit")
         private val END = setOf(
             "stop", "stop voice chat", "stop voice mode", "stop voice", "end", "end voice mode", "end voice",
             "end voice chat",
@@ -203,6 +216,7 @@ class ClaudeScreen(private val roots: List<UiNode> = emptyList()) {
         private fun UiNode.controlName(): String? = when (val name = clean(label)) {
             in VOICE -> "Voice mode"
             in END -> "End"
+            in SEND -> "Send"
             "attach" -> "Attach"
             "microphone" -> "Microphone"
             "claude's voice", "claude\u2019s voice" -> "Claude's voice"
