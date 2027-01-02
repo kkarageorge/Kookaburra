@@ -1,6 +1,5 @@
 package app.duetwatch.mobile
 
-import android.app.admin.DevicePolicyManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -76,11 +75,9 @@ private fun Checklist() {
 
     var accessOn by remember { mutableStateOf(false) }
     val listening by DuetNotificationListener.connected.collectAsState()
-    val readingScreen by DuetScreenReader.connected.collectAsState()
     var chosen by remember { mutableStateOf(settings.duetPackage) }
     var batteryOk by remember { mutableStateOf(false) }
     var keptWhenUnused by remember { mutableStateOf(false) }
-    var canLock by remember { mutableStateOf(false) }
     var canInstall by remember { mutableStateOf(false) }
     val updateStatus by Updater.status.collectAsState()
     var watches by remember { mutableIntStateOf(-1) }
@@ -98,9 +95,7 @@ private fun Checklist() {
         keptWhenUnused = context.packageManager.isAutoRevokeWhitelisted
         chosen = settings.duetPackage
         channel = settings.channel
-        canLock = PhoneLock.ready(context)
         canInstall = Update.allowed(context)
-        PhoneLock.publish(context)
         StateRepository.scope.launchRefresh(repo, accessOn, chosen != null) { w, e -> watches = w; watchError = e }
         StateRepository.scope.launch { ListenerRepair.run(context.applicationContext) }
     }
@@ -207,25 +202,6 @@ private fun Checklist() {
             StateRepository.scope.launch { repo.update { it.copy(pauseEnds = !it.pauseEnds) } }
         }
 
-        // Optional, so "Off" is not shown as a problem.
-        Item("Duet screen sync", if (readingScreen) "On" else "Off", true,
-            "Optional. Duet sends no notification while it is open, so answers you read there never reach the watch. With this on, the messages on Duet's own screen are added to the watch. It reads only the chosen Duet app and never types or taps. In Accessibility, find Duet Watch screen sync under installed or downloaded apps.",
-            "Open Accessibility") { context.startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)) }
-
-        Item("Lock from watch", if (canLock) "On" else "Off", true,
-            "Optional. Adds a Lock phone button to the watch. It locks this phone so that it wants your PIN: fingerprint and Extend Unlock stay off until you enter it. Needs this app as a device admin app, with the right to lock the screen only. Turn it off here before uninstalling.",
-            if (canLock) "Turn off" else "Turn on") {
-            if (canLock) {
-                context.getSystemService(DevicePolicyManager::class.java).removeActiveAdmin(PhoneLock.admin(context))
-                canLock = false
-                PhoneLock.publish(context, canLock = false)
-            } else {
-                context.startActivity(
-                    Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, PhoneLock.admin(context))
-                )
-            }
-        }
-
         Item("Battery", if (batteryOk) "Unrestricted" else "Restricted", batteryOk,
             "Lets this app keep running with the screen off.",
             "Exempt") {
@@ -241,23 +217,12 @@ private fun Checklist() {
         }
 
         Item("Updates", if (canInstall) Update.installed(context) else "Not allowed", canInstall,
-            "New versions come from this project's GitHub releases. The app looks a few times a day, installs them by itself and passes the watch its own. Android has to allow this app to install apps, once. $updateStatus".trim(),
+            "Looks for a new version only when you tap Check now, then updates the watch and this phone. Versions come from KK's own Kookaburra repository on GitHub. Android has to allow this app to install apps, once. $updateStatus".trim(),
             if (canInstall) "Check now" else "Allow") {
             if (canInstall) {
                 StateRepository.scope.launch { Updater.check(context.applicationContext) }
             } else {
                 context.startActivity(Intent(AndroidSettings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
-            }
-        }
-
-        // The phone maker's own switches cannot be read from here, so this row has no status.
-        Item("Auto-start", "Check by hand", true,
-            "Redmagic does not restart a stopped app unless told to. In Battery, Apps AI-control, By strategy, set Duet Watch to Allowed under Auto-start, Secondary launch and Background running.",
-            "Open Battery") {
-            try {
-                context.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY))
-            } catch (e: RuntimeException) {
-                context.startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
             }
         }
 

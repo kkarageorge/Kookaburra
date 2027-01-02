@@ -24,17 +24,15 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 
 /**
- * Keeps this app and the watch app at the newest published release of the project on GitHub.
+ * Puts the newest published release on this phone and the watch, only when the user taps Check now.
  * This is the only thing the app uses the network for. The watch has no network access: its
  * update is passed to it over the Data Layer.
  */
 object Updater {
     private const val TAG = "DuetUpdater"
-    private const val REPO = "danmano411/claude-duet-watch"
-    private const val LATEST = "https://api.github.com/repos/$REPO/releases/latest" // published releases only, no drafts
-    private const val DOWNLOADS = "https://github.com/$REPO/releases/download/"
-    private const val EVERY_MILLIS = 6 * 60 * 60 * 1000L
-    private const val RETRY_MILLIS = 60 * 60 * 1000L // after a check that failed
+    private const val REPO = "kkarageorge/Kookaburra"
+    private const val LATEST = "https://api.github.com/repos/$REPO/releases/tags/duet-watch" // Kookaburra's other apps have releases of their own
+    private const val DOWNLOADS = "https://github.com/$REPO/releases/download/duet-watch/"
     private const val WATCH_ANSWER_MILLIS = 5000L
     private const val WATCH_INSTALL_MILLIS = 3 * 60 * 1000L // transfer over Bluetooth plus the install
     private const val WATCH_ASK_AGAIN_MILLIS = 15_000L
@@ -48,7 +46,7 @@ object Updater {
 
     internal class Release(val version: String, val phoneUrl: String?, val watchUrl: String?)
 
-    /** Reads GitHub's "latest release" answer. Throws on anything that is not one. */
+    /** Reads GitHub's answer about the release, which is named "Duet Watch 1.0.7". Throws on anything else. */
     internal fun parse(json: String): Release {
         val release = JSONObject(json)
         val assets = release.getJSONArray("assets")
@@ -56,7 +54,7 @@ object Updater {
             .firstOrNull { it.getString("name").startsWith(prefix) }
             ?.getString("browser_download_url")
             ?.also { require(it.startsWith(DOWNLOADS)) { "unexpected download address" } }
-        return Release(release.getString("tag_name").removePrefix("v"), url("duet-watch-phone-"), url("duet-watch-watch-"))
+        return Release(release.getString("name").substringAfterLast(' '), url("duet-watch-phone-"), url("duet-watch-watch-"))
     }
 
     /** The watch's answer to PATH_VERSION. */
@@ -64,18 +62,11 @@ object Updater {
         watchAnswers.trySend(node to String(data))
     }
 
-    suspend fun checkIfDue(context: Context) {
-        if (System.currentTimeMillis() - Settings(context).lastUpdateCheck >= EVERY_MILLIS) check(context)
-    }
-
     suspend fun check(context: Context): Unit = lock.withLock {
         withContext(Dispatchers.IO) {
             try {
                 status.value = "Checking"
-                // A failed check is tried again in an hour, not at every watchdog run.
-                Settings(context).lastUpdateCheck = System.currentTimeMillis() - EVERY_MILLIS + RETRY_MILLIS
                 val release = parse(open(LATEST).use { it.reader().readText() })
-                Settings(context).lastUpdateCheck = System.currentTimeMillis()
                 // The watch first: installing this app's own update ends the process.
                 val watch = try {
                     withTimeoutOrNull(WATCH_STEP_MILLIS) { updateWatch(context, release) } ?: "Watch update timed out."

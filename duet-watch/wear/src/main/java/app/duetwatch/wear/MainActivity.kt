@@ -31,7 +31,6 @@ import androidx.wear.compose.material3.ConfirmationDialogDefaults
 import androidx.wear.compose.material3.FailureConfirmationDialog
 import androidx.wear.compose.material3.OpenOnPhoneDialog
 import androidx.wear.compose.material3.OpenOnPhoneDialogDefaults
-import androidx.wear.compose.material3.SuccessConfirmationDialog
 import androidx.wear.compose.material3.confirmationDialogCurvedText
 import androidx.wear.compose.material3.openOnPhoneDialogCurvedText
 import androidx.wear.compose.navigation.SwipeDismissableNavHost
@@ -218,7 +217,6 @@ private fun DuetApp(
     val scope = rememberCoroutineScope()
     var opened by remember { mutableStateOf<Boolean?>(null) } // result of the last open-on-phone
     val onPhone: (suspend () -> Boolean) -> Unit = { start -> scope.launch { opened = start() } }
-    var locked by remember { mutableStateOf<Boolean?>(null) } // whether the phone confirmed the last lock
 
     // A tap on a reply chip. Checked against the newest state: what was drawn may be out of date.
     val reply: (String, String) -> Unit = { id, label ->
@@ -279,7 +277,6 @@ private fun DuetApp(
                     onFinishOnPhone = { id -> onPhone { link.finishOnPhone(id) } },
                     onOpenLink = { url -> onPhone { link.openLink(url) } },
                     onReply = reply,
-                    onLockPhone = if (phone?.canLock == true) ({ scope.launch { locked = link.lock() } }) else null,
                     onOpenBlock = openBlock,
                 )
             }
@@ -308,16 +305,6 @@ private fun DuetApp(
             visible = opened == false,
             onDismissRequest = { opened = null },
             curvedText = { confirmationDialogCurvedText("Phone not connected", dialogStyle) },
-        )
-        SuccessConfirmationDialog(
-            visible = locked == true,
-            onDismissRequest = { locked = null },
-            curvedText = { confirmationDialogCurvedText("Phone locked", dialogStyle) },
-        )
-        FailureConfirmationDialog(
-            visible = locked == false,
-            onDismissRequest = { locked = null },
-            curvedText = { confirmationDialogCurvedText("Phone not locked", dialogStyle) },
         )
     }
 }

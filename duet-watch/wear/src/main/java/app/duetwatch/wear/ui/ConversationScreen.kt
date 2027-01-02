@@ -80,7 +80,6 @@ fun ConversationScreen(
     onKeyboard: () -> Unit,
     onOpenPhone: () -> Unit,
     onFinishOnPhone: (messageId: String) -> Unit,
-    onLockPhone: (() -> Unit)?, // null: the phone app is not set up to lock
     onOpenLink: (url: String) -> Unit = {},
     onReply: (messageId: String, label: String) -> Unit = { _, _ -> },
     onOpenBlock: (messageId: String, kind: String, nth: Int) -> Unit = { _, _, _ -> },
@@ -142,7 +141,6 @@ fun ConversationScreen(
                 Row(Modifier.padding(top = ITEM_GAP), horizontalArrangement = Arrangement.spacedBy(ITEM_GAP * 2)) {
                     Control(R.drawable.ic_keyboard, "Type", onKeyboard)
                     Control(R.drawable.ic_phone, "Open on phone", onOpenPhone)
-                    if (onLockPhone != null) Control(R.drawable.ic_lock, "Lock phone", onLockPhone)
                 }
             }
         }

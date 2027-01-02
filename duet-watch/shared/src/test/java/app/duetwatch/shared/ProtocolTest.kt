@@ -65,7 +65,6 @@ class ProtocolTest {
             listenerEnabled = true,
             duetPackageSet = true,
             canReply = true,
-            canLock = true,
             pauseEnds = true,
         )
         assertEquals(s, s.toDataMap().toPhoneState())

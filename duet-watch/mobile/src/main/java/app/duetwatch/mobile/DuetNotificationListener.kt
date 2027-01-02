@@ -28,7 +28,6 @@ class DuetNotificationListener : NotificationListenerService() {
         val context = applicationContext
         when (event.path) {
             Protocol.PATH_SEND -> StateRepository.scope.launch { PhoneMessageService.handleSend(context, event.data) }
-            Protocol.PATH_LOCK -> PhoneLock.onWatchAsked(context, event.sourceNodeId) // twice is harmless
             Protocol.PATH_VERSION -> Updater.onWatchAnswer(event.sourceNodeId, event.data) // twice is harmless
         }
     }
@@ -162,12 +161,11 @@ class DuetNotificationListener : NotificationListenerService() {
             old.filter { it.fromUser && (it.status == Status.HELD || it.status == Status.NEEDS_PHONE) }.map { it.copy(status = Status.NEEDS_PHONE) }
 
         private fun sourceChanged(context: Context, kept: (List<ChatMessage>) -> List<ChatMessage>) {
-            DuetScreenReader.sourceChanged()
             ReplyCache.clear()
             val repo = StateRepository.get(context)
             val pkgSet = Settings(context).duetPackage != null
             StateRepository.scope.launch {
-                repo.update { PhoneState(kept(it.messages), listenerEnabled = it.listenerEnabled, duetPackageSet = pkgSet, canLock = it.canLock, pauseEnds = it.pauseEnds) }
+                repo.update { PhoneState(kept(it.messages), listenerEnabled = it.listenerEnabled, duetPackageSet = pkgSet, pauseEnds = it.pauseEnds) }
                 instance?.catchUp()
             }
             try {

@@ -6,9 +6,6 @@ object Protocol {
     const val CAPABILITY_PHONE = "duet_phone" // advertised by mobile in res/values/wear.xml
     const val PATH_SEND = "/duet/send"        // watch -> phone message, payload = SendRequest.toBytes()
     const val PATH_STATE = "/duet/state"      // phone -> watch DataItem holding PhoneState
-    const val PATH_SCORES = "/duet/scores"    // phone -> watch DataItem holding Scores
-    const val PATH_LOCK = "/duet/lock"        // watch -> phone: lock now, and ask for the PIN at the next unlock
-    const val PATH_LOCKED = "/duet/locked"    // phone -> watch answer, payload = one byte, 1 = locked
     const val PATH_VERSION = "/duet/version"  // phone -> watch: empty, a question. watch -> phone: its version, + " blocked" if it may not install
     const val PATH_APK = "/duet/apk"          // phone -> watch channel carrying a newer watch APK
     // The watch opens these on the phone with RemoteActivityHelper (Android blocks activity
@@ -25,7 +22,6 @@ private const val MESSAGES = "messages"
 private const val LISTENER = "listenerEnabled"
 private const val PACKAGE_SET = "duetPackageSet"
 private const val CAN_REPLY = "canReply"
-private const val CAN_LOCK = "canLock"
 private const val PAUSE_ENDS = "pauseEnds"
 private const val ID = "id"
 private const val TEXT = "text"
@@ -54,7 +50,6 @@ fun PhoneState.toDataMap(): DataMap = DataMap().apply {
     putBoolean(LISTENER, listenerEnabled)
     putBoolean(PACKAGE_SET, duetPackageSet)
     putBoolean(CAN_REPLY, canReply)
-    putBoolean(CAN_LOCK, canLock)
     putBoolean(PAUSE_ENDS, pauseEnds)
 }
 
@@ -73,7 +68,6 @@ fun DataMap.toPhoneState(): PhoneState = PhoneState(
     listenerEnabled = getBoolean(LISTENER),
     duetPackageSet = getBoolean(PACKAGE_SET),
     canReply = getBoolean(CAN_REPLY),
-    canLock = getBoolean(CAN_LOCK),
     pauseEnds = getBoolean(PAUSE_ENDS), // absent from an older phone app: false
 )
 

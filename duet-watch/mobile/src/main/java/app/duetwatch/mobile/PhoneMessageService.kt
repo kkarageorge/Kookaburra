@@ -22,7 +22,6 @@ class PhoneMessageService : WearableListenerService() {
     override fun onMessageReceived(event: MessageEvent) {
         when (event.path) {
             Protocol.PATH_SEND -> send(event.data)
-            Protocol.PATH_LOCK -> PhoneLock.onWatchAsked(this, event.sourceNodeId)
             Protocol.PATH_VERSION -> Updater.onWatchAnswer(event.sourceNodeId, event.data)
         }
     }

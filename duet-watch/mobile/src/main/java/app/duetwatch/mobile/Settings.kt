@@ -45,16 +45,11 @@ class Settings(context: Context) {
     /** Another Duet app has other channels. */
     fun forgetChannels() = prefs.edit().remove(KEY_CHANNEL_ID).remove(KEY_CHANNEL_NAME).remove(KEY_CHANNELS).apply()
 
-    var lastUpdateCheck: Long
-        get() = prefs.getLong(KEY_UPDATE_CHECK, 0)
-        set(value) = prefs.edit().putLong(KEY_UPDATE_CHECK, value).apply()
-
     private companion object {
         const val KEY_PACKAGE = "duetPackage"
         const val KEY_CHANNEL_ID = "channelId"
         const val KEY_CHANNEL_NAME = "channelName"
         const val KEY_CHANNELS = "channels"
-        const val KEY_UPDATE_CHECK = "lastUpdateCheck"
         const val KEY_WATCH_REPLIES = "watchReplies"
         const val KEY_INSTRUCTIONS_SENT = "instructionsSent"
     }
