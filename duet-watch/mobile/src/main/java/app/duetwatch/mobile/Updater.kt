@@ -54,7 +54,7 @@ object Updater {
             .firstOrNull { it.getString("name").startsWith(prefix) }
             ?.getString("browser_download_url")
             ?.also { require(it.startsWith(DOWNLOADS)) { "unexpected download address" } }
-        return Release(release.getString("name").substringAfterLast(' '), url("duet-watch-phone-"), url("duet-watch-watch-"))
+        return Release(release.getString("name").substringAfterLast(' '), url("duet-watch-phone."), url("duet-watch-watch."))
     }
 
     /** The watch's answer to PATH_VERSION. */
