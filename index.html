@@ -180,20 +180,25 @@ footer{font-size:13px;color:var(--hint);padding:14px 2px 0;line-height:1.45}
 #pm-btn svg,#pm-drawer .pm-x svg{width:26px;height:26px}
 #pm-veil{display:none;position:fixed;inset:0;z-index:56;background:rgba(0,0,0,.35)}
 #pm-veil.open{display:block}
-#pm-drawer{display:flex;flex-direction:column;position:fixed;left:0;top:0;bottom:0;z-index:57;width:min(300px,82vw);background:var(--panel);color:var(--fg);box-shadow:2px 0 14px rgba(0,0,0,.25);transform:translateX(-105%);transition:transform .2s ease;padding:0 0 calc(16px + env(safe-area-inset-bottom,0px));visibility:hidden}
+#pm-drawer{display:flex;flex-direction:column;position:fixed;left:0;top:0;bottom:0;z-index:57;width:min(300px,82vw);background:var(--panel);color:var(--fg);box-shadow:2px 0 14px rgba(0,0,0,.25);transform:translateX(-105%);transition:transform .2s ease;padding:0;visibility:hidden}
 #pm-drawer.open{transform:none;visibility:visible}
 #pm-drawer .pm-head{display:flex;align-items:center;box-sizing:border-box;height:56px;padding:0 18px 0 max(4px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line)}
 #pm-drawer .pm-head img{width:28px;height:28px;border-radius:20%;margin-right:8px}
 #pm-drawer .pm-head .pm-name{font-family:Arial,"Helvetica Neue",Helvetica,sans-serif;font-size:19px;font-weight:700;color:var(--brand)}
 #pm-drawer .pm-x{display:flex;flex:none;width:44px;height:44px;margin-right:10px;align-items:center;justify-content:center;border:0;border-radius:8px;background:none;color:var(--fg);cursor:pointer}
-#pm-drawer .pm-grp{padding:14px 18px 4px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-#pm-drawer button.pm-it{display:flex;align-items:center;width:100%;min-height:52px;padding:0 18px;border:0;background:none;color:inherit;font:inherit;font-size:17px;text-align:left;cursor:pointer}
-#pm-drawer button.pm-it[aria-current="true"]{font-weight:600;background:var(--tile);box-shadow:inset 4px 0 0 var(--accent)}
+/* 2-Jan KK (G33): tiles here, a simple list in his other apps. Same icons and the same bottom rows everywhere; the bottom rows never scroll away. */
+#pm-drawer .pm-mid{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 0}
+#pm-drawer .pm-mid.tiles{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(80px,auto);gap:8px;padding:10px;align-content:start}
+#pm-drawer .pm-mid.tiles.many{grid-auto-rows:minmax(66px,auto)}
+#pm-drawer button.pm-it{display:flex;align-items:center;gap:14px;width:100%;min-height:46px;padding:0 16px 0 18px;border:0;background:none;color:inherit;font:inherit;font-size:17px;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#pm-drawer button.pm-it:active{background:var(--chip)}
+#pm-drawer .pm-it svg{width:22px;height:22px;flex:none}
+#pm-drawer .tiles button.pm-it{flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;font-size:15px;line-height:1.2}
+#pm-drawer .tiles button.pm-it[aria-current="true"]{font-weight:700;background:var(--chip);border:2px solid var(--fg);padding:7px 11px}
 #pl-acct{display:none!important}
-#pm-drawer{overflow-y:auto}
-#pm-drawer .pm-upd{margin-top:auto;border-top:1px solid var(--line);padding:0 0 max(10px,env(safe-area-inset-bottom,0px))}
-#pm-drawer .pm-upd .pm-it{gap:10px}#pm-drawer .pm-upd svg{width:22px;height:22px;flex:none}
-#pm-drawer .pm-out{margin:-8px 18px 6px 50px;font-size:13px;color:#616161}#pm-drawer .pm-out:empty{display:none}
+#pm-drawer .pm-upd{flex:none;border-top:1px solid var(--line);padding:2px 0 env(safe-area-inset-bottom,0px)}
+#pm-drawer .pm-ver{margin-left:auto;font-size:13px;color:var(--muted);white-space:nowrap}
+#pm-drawer .pm-out{margin:0;padding:0 16px 8px 54px;font-size:13px;color:var(--muted)}#pm-drawer .pm-out:empty{display:none}
 @media (prefers-reduced-motion:reduce){#pm-drawer{transition:none}}
 main section.panel,#side{scroll-margin-top:64px}
 /* phone: each section is a card; swipe left/right between cards, scroll each card up and down (30-Dec, KK) */
@@ -232,7 +237,6 @@ main section.panel,#side{position:relative;flex:0 0 100%;box-sizing:border-box;s
 @media(max-width:600px){body.kbtyping #alerts,body.kbtyping #sum,body.kbtyping #dots,body.kbtyping #plr,body.kbtyping #play-b,body.kbtyping #sect{display:none!important}}
 
 /* 1-Jan UI clean-up from KK's Fold (large text) */
-#pm-drawer{overflow-y:auto;overscroll-behavior:contain}
 .ovn a.lnk,.sum a.lnk,.rw p a.lnk{display:inline;min-height:0;padding:8px 0;line-height:inherit}
 .rw.nocb:has(>.thumb){column-gap:10px}.dl li:has(>.thumb.sm){gap:10px}.thumb.sm{margin-right:2px}
 @media(max-width:480px){
@@ -242,7 +246,7 @@ main section.panel,#side{position:relative;flex:0 0 100%;box-sizing:border-box;s
 }
 #kb-upd{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:70;display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:8px;background:#0F6CBD;color:#fff;font-size:15px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
 #kb-upd[hidden]{display:none}#kb-upd span{flex:1}#kb-upd button{font:inherit;font-weight:600;min-height:40px;padding:0 14px;border:0;border-radius:6px;background:#fff;color:#0F6CBD;cursor:pointer}
-#pm-drawer .pm-head{position:sticky;top:0;z-index:2;background:var(--panel);flex:none}
+#pm-drawer .pm-head{flex:none}
 </style></head>
 <body>
 <header id="bar"><button type="button" id="pm-btn" aria-label="Menu" aria-expanded="false" aria-controls="pm-drawer" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><img class="logo" src="icons/icon-192.png" width="34" height="34" alt="Kookaburra"><span class="bt">Kookaburra</span><span class="hd" id="hd"></span><span class="stamp" id="stamp"></span></header>
@@ -252,8 +256,8 @@ main section.panel,#side{position:relative;flex:0 0 100%;box-sizing:border-box;s
 <button type="button" class="btn" id="play-b" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>Play Briefing</button>
 <main class="cols">
  <div class="c1">
-  <section class="panel pr" id="prio" hidden><div class="ph"><h2>Top priorities</h2><span class="as" id="prio-as"></span></div><ul class="rows" id="prio-list"></ul></section>
-  <section class="panel" id="todo" hidden><div class="ph"><h2>To do</h2><span class="cnt" id="n-todo"></span></div>
+  <section class="panel pr" id="prio" hidden><div class="ph"><h2>Top Priorities</h2><span class="as" id="prio-as"></span></div><ul class="rows" id="prio-list"></ul></section>
+  <section class="panel" id="todo" hidden><div class="ph"><h2>To Do</h2><span class="cnt" id="n-todo"></span></div>
    <div id="g-work" hidden><div class="grp"><span>Work</span><span id="n-work"></span></div><ul class="rows" id="work"></ul></div>
    <div id="g-admin" hidden><div class="grp"><span>Family and life admin</span><span id="n-admin"></span></div><ul class="rows" id="admin"></ul></div>
    <div id="g-social" hidden><div class="grp"><span>Social</span><span id="n-social"></span></div><ul class="rows" id="social"></ul></div>
@@ -468,6 +472,8 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-grp]');i
 document.addEventListener('click',ev=>{const t=ev.target.closest('[data-go]');if(!t)return;ev.preventDefault();ev.stopPropagation();goLink(t.dataset.go,t.dataset.goapp)},true);
 document.addEventListener('keydown',ev=>{const t=ev.target.closest&&ev.target.closest('[data-go]');if(t&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();goLink(t.dataset.go,t.dataset.goapp)}});
 document.addEventListener('keydown',ev=>{const t=ev.target.closest&&ev.target.closest('[data-tile]');if(t&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();tileTap(t)}});
+/* Card Deals is called Bowerbird since 2-Jan; the feed may still send the old name */
+const nameOf=(v,id)=>/^tcg card deals$/i.test(str(v.title))?'Bowerbird':str(v.title)||id;
 function drawSide(){
  const box=$('side'),sideVis=DAYOFF?stats.filter(s=>!WORKCARD[s.id]):stats,want=new Set(sideVis.map(s=>s.id));
  for(const s of [...box.children])if(!want.has(s.dataset.key))s.remove();
@@ -477,7 +483,7 @@ function drawSide(){
   const cols=n===4?4:n>=3?3:Math.max(n,1);
   const fs=lines.length?(str(lines[0].section)||(lines.some(x=>str(x.section))?'':'Summary')):'';
   APPN[id]=(/^open (in )?(.+)$/i.exec(str(v.linkText))||[])[2]||'';
-  const head=`<div class="ph"><h2>${esc(v.title||id)}</h2>${fs?`<span class="sh1">${esc(fs)}</span>`:''}${OPEN(v,'phl','Open')}<span class="as">${esc(asOf(v))}</span></div>${overdue(v)?`<p class="hl1 late">${esc(lateLine(v))}</p>`:''}${tileBlocks(id,lines,'first')}`;
+  const head=`<div class="ph"><h2>${esc(nameOf(v,id))}</h2>${fs?`<span class="sh1">${esc(fs)}</span>`:''}${OPEN(v,'phl','Open')}<span class="as">${esc(asOf(v))}</span></div>${overdue(v)?`<p class="hl1 late">${esc(lateLine(v))}</p>`:''}${tileBlocks(id,lines,'first')}`;
   const sh=sec.querySelector('.sh');if(sh._h!==head){sh.innerHTML=head;sh._h=head}
   const sh2=sec.querySelector('.sh2'),rest=tileBlocks(id,lines,'rest');if(sh2._h!==rest){sh2.innerHTML=rest;sh2._h=rest}
   const ul=sec.querySelector('ul.rows');
@@ -497,7 +503,7 @@ function placeAsk(){
  if(askEl.parentNode!==li)li.appendChild(askEl);askSkp.hidden=!skippable.has(openKey);
 }
 function draw(){reg.clear();skippable.clear();safe('priorities',drawPrio);safe('to do',drawLists);safe('projects',drawSide);placeAsk();safe('tabs',drawTabs)}
-const TABS=[['prio','Top priorities'],['todo','To do'],['today','Agenda'],['side','Projects']];
+const TABS=[['prio','Top Priorities'],['todo','To Do'],['today','Agenda'],['side','Projects']];
 let tabAt='',tabLock=0;
 const pmBtn=$('pm-btn'),pmVeil=$('pm-veil'),pmDr=$('pm-drawer');
 function tabTargets(){const out=[];for(const [id,l] of TABS){const el=$(id);if(!el||el.hidden)continue;if(id==='side'){for(const s of el.children){const t=s.querySelector('h2');out.push([s.id,t?t.textContent.replace(/\s*\(.*?\)\s*$/,''):l])}}else out.push([id,l])}return out}
@@ -507,7 +513,7 @@ function drawSect(list){const s=$('sum'),h=$('sect');if(!s||!h)return;const firs
 function drawDots(){if(!dotsEl)return;drawSect(SWIPE.matches?tabTargets():[]);const list=SWIPE.matches?tabTargets():[];const key=list.map(x=>x[0]).join()+'|'+tabAt;if(dotsEl.dataset.k===key)return;dotsEl.dataset.k=key;dotsEl.textContent='';
  if(list.length<2)return;for(const [id,l] of list){const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',l);b.setAttribute('aria-current',String(id===tabAt));b.onclick=()=>goTo(id);dotsEl.append(b)}}
 function goTo(id){tabAt=id;carTouched=true;tabLock=Date.now()+900;const sm=matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
- if(SWIPE.matches){carEl.scrollTo({left:$(id).offsetLeft-carEl.offsetLeft-12,behavior:sm})}else $(id).scrollIntoView({behavior:sm,block:'start'});drawDots()}
+ if(SWIPE.matches){carEl.scrollTo({left:$(id).offsetLeft-carEl.offsetLeft-12,behavior:sm})}else setTimeout(()=>{const e=$(id);if(e)e.scrollIntoView({behavior:sm,block:'start'})},90);drawDots()} /* 2-Jan: waits for the menu's own step back, which put the page back where it was and cancelled the scroll on the inner screen and desktop */
 let carTouched=false;carEl.addEventListener('touchstart',()=>{carTouched=true},{passive:true});carEl.addEventListener('wheel',()=>{carTouched=true},{passive:true});
 function drawTabs(){if(SWIPE.matches&&!carTouched&&Date.now()>=tabLock)carEl.scrollLeft=0;const n=tabTargets().length;pmBtn.hidden=n<2;if(n<2&&pmDr.classList.contains('open'))pmClose();markTab()}
 function markTab(){if(Date.now()<tabLock){drawDots();return}const list=tabTargets();if(!list.length)return;
@@ -516,47 +522,58 @@ function markTab(){if(Date.now()<tabLock){drawDots();return}const list=tabTarget
  for(const [id] of list){if($(id).getBoundingClientRect().top<=line)cur=id}
  if(innerHeight+scrollY>=document.documentElement.scrollHeight-4)cur=list[list.length-1][0];
  tabAt=cur;drawDots()}
+const PMI={prio:'M6 21V4h12l-3 4.200 3 4.300H6',todo:'M4 7l1.700 1.700L9 5.500M4 16l1.700 1.700L9 14.500M12.500 7.500H20M12.500 16.500H20',
+ today:'M6 5.500h12a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7.500a2 2 0 0 1 2-2zM4 10h16M8 3v4M16 3v4',
+ 'p-petrelis':'M5 20.500V5.500l8-2v17M13 9h6v11.500M3 20.500h18M8.700 9h.6M8.700 13h.6M8.700 17h.6','p-lor':'M8 20.500V4M5 20.500h6M3.500 8h17M8 4l12.500 4M17 8v5.500M15.200 13.500h3.600',
+ 'p-numbat':'M4 7.500A2.500 2.500 0 0 1 6.500 5H17v3M4 7.500A2.500 2.500 0 0 0 6.500 10M4 7.500V17a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2H6M16 13.500h.1',
+ 'p-tcg':'M10.500 3.500h8A1.500 1.500 0 0 1 20 5v10.500a1.500 1.500 0 0 1-1.500 1.500h-8A1.500 1.500 0 0 1 9 15.500V5a1.500 1.500 0 0 1 1.500-1.500zM6 7.500H5.500A1.500 1.500 0 0 0 4 9v10a1.500 1.500 0 0 0 1.500 1.500H13a1.500 1.500 0 0 0 1.500-1.200',
+ 'p-adrev':'M6 5h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3zM10.500 9.200v5.600l4.500-2.800z',
+ 'p-zoe':'M15.500 8a3.500 3.500 0 1 1-7 0a3.500 3.500 0 1 1 7 0M5 20a7 7 0 0 1 14 0',
+ other:'M5 5h14v14H5zM9 10h6M9 14h6',upd:'M20 12a8 8 0 1 1-2.340-5.660M20 4v5h-5',back:'M15 5l-7 7 7 7',car:'M5 11l1.600-5h10.800L19 11M4 11h16a1 1 0 0 1 1 1v5H3v-5a1 1 0 0 1 1-1zM6 17v2M18 17v2M7 14h.1M17 14h.1',
+ voice:'M12 4a2.500 2.500 0 0 1 2.500 2.500v5a2.500 2.500 0 0 1-5 0v-5A2.500 2.500 0 0 1 12 4zM6 11.500a6 6 0 0 0 12 0M12 17.500V21',out:'M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15.500 8l4 4-4 4M19 12H10',
+ set:'M4 7h9M19 7h1M4 17h1M11 17h9M18.600 7a2.600 2.600 0 1 1-5.200 0a2.600 2.600 0 1 1 5.200 0M10.600 17a2.600 2.600 0 1 1-5.200 0a2.600 2.600 0 1 1 5.200 0'};
 function pmBuild(settings){pmDr.textContent='';
  const h=document.createElement('div');h.className='pm-head';
  const x=document.createElement('button');x.type='button';x.className='pm-x';x.setAttribute('aria-label','Close menu');
  x.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';x.onclick=pmClose;
  const lg=document.querySelector('#bar .logo');h.append(x);if(lg){const im=document.createElement('img');im.src=lg.src;im.alt='';h.append(im)}
  {const n=document.createElement('span');n.className='pm-name';n.textContent='Kookaburra';h.append(n)}pmDr.append(h);
- if(settings===true){const b=pmRow('Menu',()=>{pmBuild();const f=pmDr.querySelector('.pm-upd .pm-it:last-child');if(f)f.focus()});b.setAttribute('aria-label','Back to the menu');b.style.color='var(--accent)';b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" width="20" height="20" style="margin-right:6px" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>');
-  const g=document.createElement('div');g.className='pm-grp';g.textContent='Settings';pmDr.append(b,g);for(const [t,go] of pmSettings())pmDr.append(pmRow(t,go));b.focus({preventScroll:true});return}
- const g=document.createElement('div');g.className='pm-grp';g.textContent='Jump to';pmDr.append(g);
- for(const [id,l] of tabTargets()){const b=document.createElement('button');b.type='button';b.className='pm-it';b.textContent=l;
-  b.setAttribute('aria-current',String(id===tabAt));
-  b.onclick=()=>{pmClose();goTo(id)};
-  pmDr.append(b)}
+ const mid=document.createElement('div');mid.className='pm-mid';pmDr.append(mid);
+ if(settings===true){const b=pmRow('Menu','back',()=>{pmBuild();const f=pmDr.querySelector('.pm-upd .pm-it:last-child');if(f)f.focus()});b.setAttribute('aria-label','Back to the menu');
+  mid.append(b);for(const [t,go,ic] of pmSettings())mid.append(pmRow(t,ic,go));b.focus({preventScroll:true});return}
+ mid.classList.add('tiles');if(tabTargets().length>8)mid.classList.add('many');
+ for(const [id,l] of tabTargets()){const b=pmRow(l,PMI[id]?id:'other',()=>{pmClose();goTo(id)});b.setAttribute('aria-current',String(id===tabAt));mid.append(b)}
  if(HOSTED||window.KookaburraAndroid){const u=document.createElement('div');u.className='pm-upd';
-  const b=document.createElement('button');b.type='button';b.className='pm-it';b.id='pm-upd';
-  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg><span>Check for updates</span>';
-  const o=document.createElement('p');o.className='pm-out';o.id='pm-out';o.setAttribute('role','status');o.textContent=verLine();
-  b.onclick=checkUpdates;u.append(b,o);
+  const b=pmRow('Check for updates','upd',checkUpdates);b.id='pm-upd';
+  const v=document.createElement('span');v.className='pm-ver';v.id='pm-ver';v.setAttribute('aria-live','polite');v.textContent=verLine();b.append(v);
+  const o=document.createElement('p');o.className='pm-out';o.id='pm-out';o.setAttribute('role','status');u.append(b,o);
   /* Settings sits where Sign out was; Sign out is the last row inside it (KK, 31-Dec) */
-  if(pmSettings().length){const st=pmRow('Settings',()=>pmBuild(true));st.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>');u.append(st)}
+  if(pmSettings().length)u.append(pmRow('Settings','set',()=>pmBuild(true)));
   pmDr.append(u)}}
-function pmRow(t,go){const b=document.createElement('button');b.type='button';b.className='pm-it';b.textContent=t;b.onclick=go;return b}
+function pmRow(t,ic,go){const b=document.createElement('button');b.type='button';b.className='pm-it';
+ b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+PMI[ic]+'"/></svg>';
+ const s=document.createElement('span');s.textContent=t;b.append(s);b.onclick=go;return b}
 function pmSettings(){const A=window.KookaburraAndroid,out=[],call=f=>()=>{pmClose();try{A[f]()}catch(e){}};
- if(A&&A.briefingVoice)out.push(['Briefing Voice',call('briefingVoice')]);
- if(A&&A.claudeSetup)out.push(['Claude in the Car',call('claudeSetup')]);
- if(document.getElementById('pl-acct'))out.push(['Sign out',()=>{const x=document.getElementById('pl-acct');if(x)x.click()}]);
+ if(A&&A.briefingVoice)out.push(['Briefing Voice',call('briefingVoice'),'voice']);
+ if(A&&A.claudeSetup)out.push(['Claude in the Car',call('claudeSetup'),'car']);
+ if(document.getElementById('pl-acct'))out.push(['Sign out',()=>{const x=document.getElementById('pl-acct');if(x)x.click()},'out']);
  return out}
-const MINE='/*CACHE*/';window.kbMine=MINE;
+const MINE='kookaburra-v48';window.kbMine=MINE;
 const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
-const verLine=()=>{const v=appVer();return v?'App version '+v:HOSTED&&/\d+$/.test(MINE)?'Version '+MINE.match(/\d+$/)[0]:''};
+const verLine=()=>{const v=appVer();return v?'v'+v:HOSTED&&/\d+$/.test(MINE)?'v'+MINE.match(/\d+$/)[0]:''};
 let updT=0;
-function updDone(txt){clearTimeout(updT);const o=$('pm-out'),b=$('pm-upd');if(o)o.textContent=txt;if(b)b.disabled=false}
-window.kbAppUpdate=(st,v)=>{if(st==='up')updDone('You\'re up to date · App version '+v);else if(st==='found'){updDone('Update found');pmClose()}else updDone('Couldn\'t check. Try again.')};
-async function checkUpdates(){const o=$('pm-out'),b=$('pm-upd');if(!o||b.disabled)return;b.disabled=true;o.textContent='Checking…';
+/* short answers sit where the version is; longer ones get a line of their own */
+function updSay(txt){const o=$('pm-out'),v=$('pm-ver'),long=txt.length>14;if(v)v.textContent=long?verLine():txt;if(o)o.textContent=long?txt:''}
+function updDone(txt){clearTimeout(updT);const b=$('pm-upd');updSay(txt);if(b)b.disabled=false}
+window.kbAppUpdate=(st,v)=>{if(st==='up')updDone('Up to date');else if(st==='found'){updDone('Update found');pmClose()}else updDone('Couldn\'t check. Try again.')};
+async function checkUpdates(){const o=$('pm-out'),b=$('pm-upd');if(!o||b.disabled)return;b.disabled=true;updSay('Checking…');
  updT=setTimeout(()=>updDone('Couldn\'t check. Try again.'),20000);
  if(HOSTED){try{const r=await fetch('sw.js?t='+Date.now(),{cache:'no-store'}),m=(await r.text()).match(/CACHE="([^"]+)"/),live=m?m[1]:'';
-   if(live&&live!==MINE){clearTimeout(updT);o.textContent='Updating…';try{const g=await navigator.serviceWorker?.getRegistration();await g?.update()}catch(e){}setTimeout(()=>location.reload(),600);return}}
+   if(live&&live!==MINE){clearTimeout(updT);updSay('Updating…');try{const g=await navigator.serviceWorker?.getRegistration();await g?.update()}catch(e){}setTimeout(()=>location.reload(),600);return}}
   catch(e){return updDone('Couldn\'t check. Try again.')}}
  const app=window.KookaburraAndroid;
  if(app&&app.checkForUpdates){try{app.checkForUpdates()}catch(e){updDone('Couldn\'t check. Try again.')}return}
- updDone('You\'re up to date'+(verLine()?' · '+verLine():''))}
+ updDone('Up to date')}
 function pmOpen(){markTab();pmBuild();kbLayer('menu',true);pmDr.classList.add('open');pmVeil.classList.add('open');pmDr.setAttribute('aria-hidden','false');pmBtn.setAttribute('aria-expanded','true');
  const f=pmDr.querySelector('.pm-it[aria-current="true"]')||pmDr.querySelector('.pm-it');if(f)f.focus({preventScroll:true})}
 function pmClose(){if(pmDr.classList.contains('open'))kbLayer('menu',false);pmDr.classList.remove('open');pmVeil.classList.remove('open');pmDr.setAttribute('aria-hidden','true');pmBtn.setAttribute('aria-expanded','false')}
