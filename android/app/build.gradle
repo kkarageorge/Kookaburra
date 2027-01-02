@@ -32,6 +32,7 @@ dependencies {
   implementation 'androidx.media:media:1.7.0'
   implementation 'androidx.webkit:webkit:1.12.1'
   implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
+  implementation 'com.google.android.gms:play-services-wearable:19.0.0' // messages from the watch (android/wear)
   testImplementation 'junit:junit:4.13.2'
   testImplementation 'org.json:json:20240303'
   testImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0'

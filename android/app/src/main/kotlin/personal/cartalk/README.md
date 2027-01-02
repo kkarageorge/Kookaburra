@@ -10,6 +10,9 @@ https://github.com/joshunrau/talk-to-claude. To take a later fix, compare with t
   Claude's answer and only then starts voice mode; `ClaudeScreen.messageBox`, `sendButton`, `answered`; `HelperService.type`
   (Claude's text boxes only); `UiNode.editable`. The message comes from Kookaburra's `VoiceBrief`, never from the web page.
 - Ours: `ClaudePins` (projects pinned for KK from a chat, fetched by `Pins.java`, with short names for the car), `core/CarWords` (the words on the conversation screen, and project names by voice), `ClaudeTile` (what `BriefingService` uses), `ClaudeApp`, `ClaudeSetup` (the setup screen).
+- Watch (2-Jan-2027): `WatchLink`/`WatchService` start and stop a conversation when the watch app (`android/wear`) asks, and tell it
+  the status (`core/WatchWords`). The watch has no microphone or internet permission: the sound is the phone's or its earbuds'.
+  Same application id and signing key as the phone app, or Google won't pass the messages. Published in its own release, `watch`.
 
 Rules
 - `HelperService` is an accessibility service. It must only ever read or press the Claude app
