@@ -19,12 +19,17 @@ adb install -r android/test-claude/build/outputs/apk/debug/test-claude-debug.apk
 adb shell wm dismiss-keyguard
 adb shell am force-stop $P; adb logcat -c
 adb shell am start -W -n $P/.MainActivity --ez claudeTest true >/dev/null
-want "CAR menu tab:claude \[claude:new\] \[claude:brief\] \[claude:current\]" "Claude's buttons load without a sign-in or briefing"
-want "CAR menu root \[tab:claude\] \[tab:briefing\]" "the car menu has a Claude tab and a Briefing tab"
+want "CAR menu tab:claude \[claude:new\] \[claude:current\]" "Claude's buttons load without a sign-in or briefing"
+want "CAR menu root \[tab:briefing\] \[tab:claude\]" "the car menu has a Briefing tab, then a Talk tab"
 want "CAR menu tab:briefing \[claude:brief\]" "the Briefing tab holds the voice briefing and nothing else (read-aloud retired 2-Jan-2027)"
+want "CAR rows tab:claude \| Talk to Claude / Helper is off, fix when parked / null \| Carry on / Last Claude chat / null" "the first row says that the helper is off"
+want "CAR rows tab:briefing \| Today.s briefing / Helper is off" "on both tabs"
 
 step claude:new
 want "error=When parked, turn on the helper in Kookaburra" "with the helper off, the car says what to do"
+step drive
+want "CAR state=0 .*error=null" "the next drive starts without the old error"
+step play; sleep 2; never "CAR state=" "and play has nothing to start"
 
 adb shell wm size 1248x1972; adb shell wm density 520
 step setup; sleep 4; adb exec-out screencap -p > claude-setup.png
@@ -34,6 +39,7 @@ adb shell wm size reset; adb shell wm density reset; sleep 2
 adb logcat -c
 adb shell settings put secure enabled_accessibility_services $H; adb shell settings put secure accessibility_enabled 1
 want "Helper on" "the helper starts"
+want "CAR rows tab:claude \| Talk to Claude / New chat / null" "the menu no longer says the helper is off"
 adb shell input keyevent HOME; sleep 4
 step claude:new
 want "StandIn *: voice on" "one tap opens Claude and starts voice mode"
@@ -42,8 +48,15 @@ adb logcat -c; adb shell am start -n com.anthropic.claude/testclaude.StandIn --e
 want "StandIn *: resumed" "a paused Claude is resumed"
 step pause
 want "StandIn *: voice off" "pause leaves voice mode"
-want "CAR state=2 title=Talk to Claude" "the car shows it has stopped"
+want "CAR state=2 title=Claude paused .*sub=Play to carry on" "the car shows it has stopped and what play does"
 sleep 3; never "StandIn *: (WRONG|voice on)" "no other button was pressed and Claude stayed closed"
+step play; want "StandIn *: voice on" "play carries on talking"
+never "StandIn *: opened https" "in the chat that was open, not a new one"
+for s in Listening Thinking Speaking; do
+  adb logcat -c; adb shell am start -n com.anthropic.claude/testclaude.StandIn --es status $s >/dev/null
+  want "CAR state=3 title=$s .*sub=Claude" "the car shows $s as the big word"
+done
+step pause; want "CAR state=2 title=Claude paused" "and it stops again"
 
 # Muse: its own voice call, never at the same time as Claude
 adb install -r android/test-muse/build/outputs/apk/debug/test-muse-debug.apk || exit 1
@@ -52,27 +65,40 @@ want "StandIn *: muse call on" "one tap opens Muse and starts its voice call"
 want "CAR state=3 title=Talking to Muse" "the car shows the Muse call"
 step pause
 want "StandIn *: muse call off" "pause hangs up on Muse"
-want "CAR state=2 title=Talk to Muse" "the car shows the call has ended"
+want "CAR state=2 title=Muse call ended" "the car shows the call has ended"
 sleep 3; never "StandIn *: (WRONG|muse call on)" "nothing else in Muse was pressed and it stayed hung up"
 step play; want "StandIn *: muse call on" "play calls Muse again"
 want "CAR state=3 title=Talking to Muse" "and the car shows it"
 step claude:new; want "StandIn *: muse call off" "asking for Claude hangs up on Muse first"
+want "CAR state=6 title=Switching to Claude" "the car says it is switching"
 want "CAR state=3 title=Talking to Claude" "then Claude starts"
 step claude:muse; want "StandIn *: voice off" "asking for Muse closes Claude first"
+want "CAR state=6 title=Switching to Muse" "the car says it is switching"
 want "CAR state=3 title=Talking to Muse" "then Muse starts"
-step pause; want "CAR state=2 title=Talk to Muse" "and stops"
+step pause; want "CAR state=2 title=Muse call ended" "and stops"
 # the tab as the car asks for it, now that Muse is installed
 step pin; want "\[claude:muse\] \[claude:project:chan_TestProject1" "Muse and a pinned project appear in the car"
+want "CAR rows tab:claude .*\| Testing / null / Projects" "the project has its short name, under a heading"
 step claude:project:chan_TestProject1
 want "opened https://claude.ai/code/project/chan_TestProject1" "the project tile opens that project"
-want "CAR state=3 title=Test Project" "voice mode starts in the project"
+want "CAR state=3 title=Talking to Claude .*sub=Testing" "voice mode starts in the project"
 adb logcat -c; adb shell am start -n com.anthropic.claude/testclaude.StandIn --es status Thinking... >/dev/null
-want "CAR state=3 title=Test Project .*sub=Thinking" "the car shows when Claude is thinking"
+want "CAR state=3 title=Thinking .*sub=Testing" "the car shows when Claude is thinking"
+step claude:new; want "CAR state=6 title=Switching to a new chat" "another Claude chat closes this one first"
+want "opened https://claude.ai/new" "and then opens"
+want "CAR state=3 title=Talking to Claude" "and talks"
+step say:play_testing_on_kookaburra; want "opened https://claude.ai/code/project/chan_TestProject1" "a project opens by its short name, by voice"
+want "CAR state=3 title=Talking to Claude .*sub=Testing" "and talks"
+step pause; want "StandIn *: voice off" "pause still closes the conversation"
 step all
 want "KookaburraAudio: state 7" "a tile left over from the read-aloud briefing asks for the voice briefing (here: asks for sign-in)"
 step pin; sleep 2; never "CAR menu tab:claude" "the same list of pins is used only once"
 
-step pause; want "StandIn *: voice off" "pause still closes the conversation"
+step week; want "CAR menu tab:briefing \[claude:brief\] \[claude:week\]" "Week ahead shows when there is one"
+want "CAR menu tab:claude \[claude:new\] \[claude:current\] \[claude:muse\]$" "a work project is off the list on a day off"
+step say:testing; want "opened https://claude.ai/code/project/chan_TestProject1" "but still opens by voice"
+want "CAR state=3 title=Talking to Claude" "and talks"
+step pause; want "CAR state=2 title=Testing paused" "and pauses by name"
 adb shell pidof $P >/dev/null || fail "app is not running any more"
 echo "Claude check passed"
 for f in claude-setup claude-setup2; do echo "PNG $f $(base64 -w0 $f.png)"; done

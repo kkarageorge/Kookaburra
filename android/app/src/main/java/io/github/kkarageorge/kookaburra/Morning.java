@@ -69,6 +69,7 @@ public class Morning extends BroadcastReceiver {
     if (b.stale && !force) return "briefing not in yet";
     post(c, b, b.message());
     prefs(c).edit().putString("sent", today).apply();
+    CarDay.fetch(c); // the car menu is right for today before the drive starts
     return "posted";
   }
 
