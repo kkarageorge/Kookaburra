@@ -1,0 +1,15 @@
+# Gradle / Android
+.gradle/
+build/
+local.properties
+# Samsung's kit: may not be passed on.
+/scores/libs/
+*.apk
+*.aab
+captures/
+.kotlin/
+
+# IDE
+.idea/
+*.iml
+.DS_Store
