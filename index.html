@@ -118,13 +118,13 @@ ul.rows{list-style:none;margin:0;padding:0}
 .cb:checked::before{background:var(--good);border-color:var(--good)}
 .cb:checked::after{content:"";position:absolute;left:18px;top:13px;width:7px;height:13px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
 .cb:disabled{opacity:.6}
-.tell{width:44px;height:44px;border:0;background:none;color:var(--accent);border-radius:6px;display:grid;place-items:center;cursor:pointer;padding:0}
-.tell svg{width:22px;height:22px}
-.tell[aria-expanded=true]{background:var(--accent);color:var(--accent-fg)}
-@media(hover:hover){.tell:hover{background:var(--chip)}.tell[aria-expanded=true]:hover{background:var(--accent)}.r:hover{background:var(--band)}}
+.tell{width:44px;height:44px;border:0;background:none;color:#757575;border-radius:6px;display:grid;place-items:center;cursor:pointer;padding:0}
+.tell svg{width:18px;height:18px}
+.tell[aria-expanded=true]{background:var(--chip);color:var(--accent)}
+@media(hover:hover){.tell:hover{background:var(--chip)}.tell[aria-expanded=true]:hover{background:var(--chip)}.r:hover{background:var(--band)}}
 .r.open{background:var(--band)}
 /* ask box */
-.ask{margin:0 12px 12px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px}
+.ask{margin:0 12px 12px;background:var(--chip);border:0;border-radius:8px;padding:10px 12px}
 .skp{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;margin:0 0 10px;padding:0 0 10px;border-bottom:1px solid var(--line)}.skp[hidden]{display:none}.skp span{font-size:14px;color:var(--muted);margin-left:4px}.skp .btn{min-height:40px;padding:6px 9px;font-size:14px;white-space:nowrap}
 #toast .undo{margin-left:8px;border:0;background:none;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:4px 6px}
 .ask label{display:block;margin:0 0 6px;font-size:14px;color:var(--muted)}
@@ -543,7 +543,7 @@ function pmSettings(){const A=window.KookaburraAndroid,out=[],call=f=>()=>{pmClo
  if(A&&A.claudeSetup)out.push(['Claude in the Car',call('claudeSetup')]);
  if(document.getElementById('pl-acct'))out.push(['Sign out',()=>{const x=document.getElementById('pl-acct');if(x)x.click()}]);
  return out}
-const MINE='kookaburra-v46';window.kbMine=MINE;
+const MINE='/*CACHE*/';window.kbMine=MINE;
 const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
 const verLine=()=>{const v=appVer();return v?'App version '+v:HOSTED&&/\d+$/.test(MINE)?'Version '+MINE.match(/\d+$/)[0]:''};
 let updT=0;
