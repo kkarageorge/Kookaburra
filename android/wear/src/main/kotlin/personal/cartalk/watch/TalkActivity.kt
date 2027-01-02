@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.speech.tts.TextToSpeech
 import android.util.Log
 import android.view.Gravity
 import android.view.View
@@ -29,7 +30,7 @@ import com.google.android.gms.wearable.Wearable
 /**
  * One push: opening this asks Kookaburra on the phone to start Claude's voice mode in the project chosen for the watch.
  * The first screen is one button, stop or start again. Below it: write a message instead (the watch's own dictation or
- * keyboard), and the other projects. It buzzes once when Claude is ready or has answered, twice if something went wrong.
+ * keyboard, with the reply read aloud), and the other projects. It buzzes once when Claude is ready or has answered, twice if something went wrong.
  * It holds no microphone and no internet permission: Claude is on the phone.
  */
 class TalkActivity : Activity() {
@@ -67,6 +68,11 @@ class TalkActivity : Activity() {
     private var step = ""
     private var words = ""
 
+    /** The watch's own voice, for reading a reply aloud. Null until the first message, and if the watch has none. */
+    private var voice: TextToSpeech? = null
+    private var voiceReady = false
+    private var unread = ""
+
     /** This opening already asked to start, so coming to the front doesn't have to ask what is going on. */
     private var justAsked = false
 
@@ -99,6 +105,7 @@ class TalkActivity : Activity() {
 
     override fun onDestroy() {
         main.removeCallbacksAndMessages(null)
+        voice?.shutdown()
         Wearable.getMessageClient(this).removeListener(fromPhone)
         super.onDestroy()
     }
@@ -228,6 +235,7 @@ class TalkActivity : Activity() {
 
     /** The watch's own screen for dictating or typing. */
     private fun write() {
+        hush() // or it would dictate its own voice
         val input = RemoteInput.Builder(WORDS).setLabel(if (name.isEmpty()) "Message Claude" else "Message $name").build()
         val intent = RemoteInputIntentHelper.createActionRemoteInputIntent()
         RemoteInputIntentHelper.putRemoteInputsExtra(intent, listOf(input))
@@ -257,6 +265,7 @@ class TalkActivity : Activity() {
         main.removeCallbacks(sendNow)
         if (step != "CONFIRM") return
         step = "SENDING"
+        warmUpVoice()
         chat("Sending", words, "Close" to ::closeChat)
         ask(SAY, id + "\n" + words)
     }
@@ -272,11 +281,44 @@ class TalkActivity : Activity() {
             "SENDING" -> chat("Sending", words, "Close" to ::closeChat)
             "WAITING" -> chat("Claude is thinking", words, "Close" to ::closeChat)
             "READING" -> chat("Claude is answering", text, "Close" to ::closeChat)
-            "DONE" -> chat("Claude", text, "Write back" to ::write, "Close" to ::closeChat)
+            "DONE" -> chat("Claude", text, "Reply" to ::write, "Read again" to { readAloud(text) }, "Close" to ::closeChat)
             "PROBLEM" -> chat("Not sent", text, "Write again" to ::write, "Close" to ::closeChat)
             else -> return closeChat()
         }
-        if (step != before) if (step == "DONE") buzz(0, 120) else if (step == "PROBLEM") buzz(0, 60, 120, 60)
+        if (step != before) if (step == "DONE") { buzz(0, 120); readAloud(text) } else if (step == "PROBLEM") buzz(0, 60, 120, 60)
+    }
+
+    /** Long replies are read out in pieces, because the voice takes only so much at a time. */
+    private fun readAloud(text: String) {
+        val voice = voice
+        if (voice == null || !voiceReady) {
+            unread = text
+            return
+        }
+        unread = ""
+        voice.stop()
+        for ((i, piece) in pieces(text, TextToSpeech.getMaxSpeechInputLength() - 1).withIndex()) {
+            voice.speak(piece, TextToSpeech.QUEUE_ADD, null, "reply$i")
+        }
+    }
+
+    private fun pieces(text: String, most: Int): List<String> = text.lines().filter { it.isNotBlank() }.flatMap { it.chunked(most) }
+
+    private fun hush() {
+        unread = ""
+        voice?.stop()
+    }
+
+    /** Takes a moment, so it is asked for when a message is sent. */
+    private fun warmUpVoice() {
+        if (voice != null) return
+        voice = TextToSpeech(applicationContext) { status ->
+            main.post {
+                voiceReady = status == TextToSpeech.SUCCESS
+                Log.i("ClaudeWatch", "VOICE $voiceReady")
+                if (voiceReady && unread.isNotEmpty()) readAloud(unread)
+            }
+        }
     }
 
     private fun chat(top: String, text: String, vararg buttons: Pair<String, () -> Unit>) {
@@ -294,6 +336,7 @@ class TalkActivity : Activity() {
 
     /** What was sent stays sent; the phone stops reading the answer. */
     private fun closeChat() {
+        hush()
         main.removeCallbacks(sendNow)
         main.removeCallbacks(noReply)
         if (step in BUSY) ask(FORGET, quiet = true)
