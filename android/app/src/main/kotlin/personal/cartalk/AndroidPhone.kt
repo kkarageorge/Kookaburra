@@ -8,16 +8,19 @@ import android.content.pm.PackageManager
 import android.os.PowerManager
 import android.provider.Settings
 import personal.cartalk.core.ClaudeScreen
+import personal.cartalk.core.MusePhone
+import personal.cartalk.core.MuseScreen
 import personal.cartalk.core.Opening
 import personal.cartalk.core.Phone
 import personal.cartalk.core.Project
 import personal.cartalk.core.UiNode
 
-/** The phone, with Claude's screen reached through [HelperService]. */
-class AndroidPhone(private val context: Context) : Phone {
+/** The phone, with Claude's and Muse's screens reached through [HelperService]. */
+class AndroidPhone(private val context: Context) : Phone, MusePhone {
     private val helper get() = HelperService.instance
 
     override val claudeInstalled get() = versionOf(CLAUDE) != null
+    override val museInstalled get() = versionOf(MUSE) != null
 
     override val claudeIsAssistant: Boolean
         get() = try {
@@ -32,6 +35,7 @@ class AndroidPhone(private val context: Context) : Phone {
     override val screenOn get() = context.getSystemService(PowerManager::class.java).isInteractive
 
     override fun claudeScreen() = helper?.claudeScreen() ?: ClaudeScreen()
+    override fun museScreen() = helper?.museScreen() ?: MuseScreen()
     override fun press(node: UiNode) = helper?.press(node) ?: false
     override fun touch(node: UiNode) = helper?.touch(node) ?: false
 
@@ -56,6 +60,8 @@ class AndroidPhone(private val context: Context) : Phone {
         }
     }
 
+    override fun openMuse(fresh: Boolean) = open(if (fresh) Opening.MUSE else Opening.MUSE_AGAIN, null)
+
     override fun keepAwake(on: Boolean) {
         helper?.keepAwake(on)
     }
@@ -69,6 +75,7 @@ class AndroidPhone(private val context: Context) : Phone {
 
     companion object {
         const val CLAUDE = "com.anthropic.claude"
+        const val MUSE = "com.facebook.aura"
         const val ANDROID_AUTO = "com.google.android.projection.gearhead"
     }
 }

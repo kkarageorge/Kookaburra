@@ -5,11 +5,12 @@ import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import personal.cartalk.core.MuseTalk
 import personal.cartalk.core.Options
 import personal.cartalk.core.Project
 import personal.cartalk.core.Talk
 
-/** Holds the one conversation that the car menu, the setup screen and the helper share. Main thread only. */
+/** Holds the one Claude conversation and the one Muse call that the car menu, the setup screen and the helper share. Main thread only. */
 class ClaudeApp private constructor(context: Context) {
     val phone by lazy { AndroidPhone(context) }
     val car by lazy { AndroidCar(context) }
@@ -20,6 +21,17 @@ class ClaudeApp private constructor(context: Context) {
             audio = AndroidAudio(context),
             car = car,
             options = options,
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+            now = SystemClock::elapsedRealtime,
+            log = Report::add,
+        )
+    }
+
+    val muse by lazy {
+        MuseTalk(
+            phone = phone,
+            audio = AndroidAudio(context),
+            car = car,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
             now = SystemClock::elapsedRealtime,
             log = Report::add,

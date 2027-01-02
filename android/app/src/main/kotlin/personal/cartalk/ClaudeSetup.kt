@@ -37,6 +37,7 @@ class ClaudeSetup : Activity() {
     private lateinit var helperButton: View
     private lateinit var status: TextView
     private lateinit var testButton: TextView
+    private lateinit var museButton: TextView
     private lateinit var pins: LinearLayout
 
     override fun onCreate(state: Bundle?) {
@@ -91,7 +92,7 @@ class ClaudeSetup : Activity() {
             addView(
                 quiet(
                     "In the list, open Installed apps, then Kookaburra: Claude in the car. The helper starts Claude's " +
-                        "voice mode and presses \"Tap to resume\". It only looks at the Claude app.",
+                        "voice mode, presses \"Tap to resume\", and starts a voice call in Muse. It only looks at those two apps.",
                 ),
             )
             addView(
@@ -105,7 +106,10 @@ class ClaudeSetup : Activity() {
         card("Try It While Parked") {
             status = text("").also(::addView)
             testButton = button("Talk to Claude", main = true) {
-                if (talk.busy) talk.stop() else talk.start(fresh = true)
+                if (talk.busy) talk.stop() else if (!app.muse.busy) talk.start(fresh = true)
+            }.also(::addView)
+            museButton = button("Talk to Muse") {
+                if (app.muse.busy) app.muse.stop() else if (!talk.busy) app.muse.start()
             }.also(::addView)
         }
         card("Pinned Projects") {
@@ -159,6 +163,7 @@ class ClaudeSetup : Activity() {
         showPins()
         refreshing = scope.launch {
             launch { talk.state.collect { show() } }
+            launch { app.muse.state.collect { show() } }
             // The checklist changes without telling us.
             while (true) {
                 show()
@@ -185,15 +190,22 @@ class ClaudeSetup : Activity() {
             if (app.car.connected()) "✓  Connected to Android Auto" else "–  Not connected to Android Auto",
         ).joinToString("\n")
         helperButton.visibility = if (app.phone.helperOn) View.GONE else View.VISIBLE
-        val state = talk.state.value
+        val claude = talk.state.value
+        val muse = app.muse.state.value
+        // Whichever is doing something; otherwise whichever has something to say.
+        val onMuse = claude.phase == Phase.IDLE && claude.detail.isEmpty() || muse.busy || muse.phase == Phase.STOPPING
+        val state = if (onMuse) muse else claude
+        val who = if (onMuse) "Muse" else "Claude"
         status.text = when (state.phase) {
-            Phase.STARTING -> "Opening Claude"
-            Phase.TALKING -> "Talking to Claude"
-            Phase.STOPPING -> "Stopping Claude"
+            Phase.STARTING -> "Opening $who"
+            Phase.TALKING -> "Talking to $who"
+            Phase.STOPPING -> "Stopping $who"
             Phase.PROBLEM -> state.detail
             Phase.IDLE -> state.detail.ifEmpty { "Ready" }
         }
-        testButton.text = if (state.busy) "Stop" else "Talk to Claude"
+        testButton.text = if (claude.busy) "Stop" else "Talk to Claude"
+        museButton.text = if (muse.busy) "Stop" else "Talk to Muse"
+        museButton.visibility = if (app.phone.museInstalled) View.VISIBLE else View.GONE
     }
 
     private fun pin(projects: List<Project>) {
@@ -208,7 +220,7 @@ class ClaudeSetup : Activity() {
             pins.addView(text(project.name, bold = true))
             pins.addView(
                 LinearLayout(this).apply {
-                    addView(button("Try it") { if (!talk.busy) talk.start(fresh = true, project) })
+                    addView(button("Try it") { if (!talk.busy && !app.muse.busy) talk.start(fresh = true, project) })
                     addView(button("Unpin") { pin(app.options.pinned.filter { it.id != project.id }) })
                 },
             )
@@ -221,6 +233,7 @@ class ClaudeSetup : Activity() {
             |Kookaburra ${version(packageName)}
             |Phone ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (${Build.ID})
             |Claude ${version(AndroidPhone.CLAUDE)}
+            |Muse ${version(AndroidPhone.MUSE)}
             |Android Auto ${version(AndroidPhone.ANDROID_AUTO)}
             |Claude is the assistant: ${app.phone.claudeIsAssistant}
             |

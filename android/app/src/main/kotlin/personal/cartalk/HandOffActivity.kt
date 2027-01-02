@@ -13,12 +13,14 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import personal.cartalk.AndroidPhone.Companion.CLAUDE
+import personal.cartalk.AndroidPhone.Companion.MUSE
 import personal.cartalk.core.Opening
 
-/** Invisible. Wakes the phone's screen, opens Claude and closes itself. Never asks for or bypasses a PIN. */
+/** Invisible. Wakes the phone's screen, opens Claude or Muse and closes itself. Never asks for or bypasses a PIN. */
 class HandOffActivity : Activity() {
     private val scope = MainScope()
     private val how get() = Opening.entries.find { it.name == intent.action } ?: Opening.NEW_CHAT
+    private val muse get() = how == Opening.MUSE || how == Opening.MUSE_AGAIN
     private var opening: Job? = null
     private var done = false
 
@@ -64,12 +66,12 @@ class HandOffActivity : Activity() {
         if (done || opening?.isActive == true) return
         opening = scope.launch {
             try {
-                if (how == Opening.ASSISTANT) openAssistant() else openClaude()
+                if (muse) openMuse() else if (how == Opening.ASSISTANT) openAssistant() else openClaude()
             } catch (e: CancellationException) {
                 throw e // this screen is closing
             } catch (e: RuntimeException) {
                 Report.add("Hand-off failed: $e")
-                finishWith(false, "Android wouldn't open Claude")
+                finishWith(false, "Android wouldn't open ${if (muse) "Muse" else "Claude"}")
             }
         }
     }
@@ -80,6 +82,15 @@ class HandOffActivity : Activity() {
         val launch = current ?: Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage(CLAUDE)
         startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finishWith(true, "opened Claude")
+    }
+
+    /** Muse has no link to its chat. Started afresh, it opens on its first screen instead of whatever was left open. */
+    private fun openMuse() {
+        val launch = packageManager.getLaunchIntentForPackage(MUSE) ?: return finishWith(false, "The Muse app isn't installed")
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (how == Opening.MUSE) launch.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        startActivity(launch)
+        finishWith(true, "opened Muse")
     }
 
     private suspend fun openAssistant() {
@@ -97,7 +108,7 @@ class HandOffActivity : Activity() {
     private fun finishWith(ok: Boolean, why: String) {
         if (done) return
         done = true
-        app.talk.handedOff(ok, why)
+        if (muse) app.muse.handedOff(ok, why) else app.talk.handedOff(ok, why)
         if (how != Opening.ASSISTANT) return finish()
         // The assistant belongs to this screen for a moment, so don't vanish from under it.
         scope.launch {

@@ -10,6 +10,9 @@ https://github.com/joshunrau/talk-to-claude. To take a later fix, compare with t
 
 Rules
 - `HelperService` is an accessibility service. It must only ever read or press the Claude app
-  (`com.anthropic.claude`). The original app has no internet permission; Kookaburra does, so nothing in this package may
+  (`com.anthropic.claude`) and the Muse app (`com.facebook.aura`). The original app has no internet permission; Kookaburra does, so nothing in this package may
   use the network, and the web page may only open the setup screen, never read or steer Claude.
+- Muse (2-Jan-2027, asked for by the owner): `core/MuseTalk.kt` opens Muse on its first screen and presses the phone icon at
+  the top right of the chat; `core/MuseScreen.kt` finds it by wording. Muse has no Android Auto support, link or shortcut of its own.
+  Claude and Muse never run at once. If a button isn't recognised, the report lists what was there.
 - It finds Claude's buttons by their English wording (`core/ClaudeScreen.kt`). A Claude update can break that.

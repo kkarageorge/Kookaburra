@@ -14,12 +14,15 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import personal.cartalk.AndroidPhone.Companion.CLAUDE
+import personal.cartalk.AndroidPhone.Companion.MUSE
 import personal.cartalk.core.ClaudeScreen
+import personal.cartalk.core.MuseScreen
+import personal.cartalk.core.Talk.Phase
 import personal.cartalk.core.UiNode
 
 /**
- * Presses buttons in the Claude app, and only there. It looks at no other app, stores nothing it reads, and the app
- * has no internet permission, so nothing can be sent anywhere.
+ * Presses buttons in the Claude app and the Muse app, and only there. It looks at no other app, stores nothing it reads
+ * and sends nothing anywhere.
  */
 class HelperService : AccessibilityService() {
     private var awake: View? = null
@@ -29,6 +32,7 @@ class HelperService : AccessibilityService() {
         instance = this
         Report.add("Helper on")
         app.talk.helperChanged()
+        app.muse.helperChanged()
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
@@ -47,29 +51,36 @@ class HelperService : AccessibilityService() {
         instance = null
         Report.add("Helper off")
         app.talk.helperChanged()
+        app.muse.helperChanged()
     }
 
     override fun onInterrupt() {}
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        if (event.packageName?.contentEquals(CLAUDE) == true) app.talk.claudeChanged()
+        // A call with Muse is running: nobody presses Claude's "Tap to resume" meanwhile.
+        if (event.packageName?.contentEquals(CLAUDE) == true && app.muse.state.value.phase.let { it == Phase.IDLE || it == Phase.PROBLEM }) app.talk.claudeChanged()
     }
 
     /** Copies what Claude is showing. Windows of other apps are skipped without being read. */
-    fun claudeScreen(): ClaudeScreen {
+    fun claudeScreen() = ClaudeScreen(read(CLAUDE))
+
+    /** The same for Muse. Read only while a call with Muse is being started, running or ended. */
+    fun museScreen() = MuseScreen(read(MUSE))
+
+    private fun read(wanted: String): List<UiNode> {
         val began = SystemClock.elapsedRealtime()
         forgetOldScreen()
         val roots = mutableListOf<UiNode>()
         try {
             val copier = Copier()
-            windows.mapNotNull { it.root }.filter { it.isClaude }.mapTo(roots) { copier.copy(it) }
-            if (roots.isEmpty()) rootInActiveWindow?.takeIf { it.isClaude }?.let { roots += copier.copy(it) }
+            windows.mapNotNull { it.root }.filter { it.isFrom(wanted) }.mapTo(roots) { copier.copy(it) }
+            if (roots.isEmpty()) rootInActiveWindow?.takeIf { it.isFrom(wanted) }?.let { roots += copier.copy(it) }
         } catch (e: RuntimeException) {
-            Report.add("Couldn't read Claude's screen: ${e.javaClass.simpleName}")
+            Report.add("Couldn't read the screen: ${e.javaClass.simpleName}")
         }
         val took = SystemClock.elapsedRealtime() - began
-        if (took > 250) Report.add("Reading Claude's screen took $took ms")
-        return ClaudeScreen(roots)
+        if (took > 250) Report.add("Reading the screen took $took ms")
+        return roots
     }
 
     /**
@@ -86,7 +97,8 @@ class HelperService : AccessibilityService() {
         }
     }
 
-    private val AccessibilityNodeInfo.isClaude get() = packageName?.contentEquals(CLAUDE) == true
+    private fun AccessibilityNodeInfo.isFrom(app: String) = packageName?.contentEquals(app) == true
+    private val AccessibilityNodeInfo.isClaude get() = isFrom(CLAUDE)
 
     /** Copies elements out of Android's tree, up to a limit for all windows together. */
     private class Copier {

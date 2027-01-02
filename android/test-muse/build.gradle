@@ -1,0 +1,8 @@
+plugins { id 'com.android.application' }
+// Stand-in for the Muse app on the emulator: same package name, guessed button wording, no other function. Never published.
+android {
+  namespace 'testmuse'
+  compileSdk 35
+  defaultConfig { applicationId 'com.facebook.aura'; minSdk 29; targetSdk 35; versionCode 1; versionName 'stand-in' }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
