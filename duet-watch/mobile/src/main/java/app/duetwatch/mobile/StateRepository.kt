@@ -19,6 +19,8 @@ import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
+import com.google.android.gms.tasks.Task
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +30,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 
+private const val DATA_LAYER_MILLIS = 3_000L // it only writes to this phone's own store
 private const val ECHO_WINDOW_MILLIS = 2 * 60 * 1000L
 
 // A watch sign the user typed at the end is taken off the echo too, see [WatchInstructions.unmarked].
@@ -345,7 +349,7 @@ class StateRepository private constructor(private val context: Context) {
             _state.value = transform(_state.value)
             applied = true
             val req = PutDataMapRequest.create(Protocol.PATH_STATE).apply { dataMap.putAll(_state.value.toDataMap()) }
-            data.putDataItem(req.asPutDataRequest().setUrgent()).await()
+            data.putDataItem(req.asPutDataRequest().setUrgent()).inTime()
             _error.value = null
         } catch (e: CancellationException) {
             throw e
@@ -362,7 +366,7 @@ class StateRepository private constructor(private val context: Context) {
     private suspend fun load(data: DataClient) {
         if (loaded) return
         loaded = true // if reading fails, carry on with what is in memory
-        val items = data.getDataItems(PutDataMapRequest.create(Protocol.PATH_STATE).uri).await()
+        val items = data.getDataItems(PutDataMapRequest.create(Protocol.PATH_STATE).uri).inTime()
         try {
             // The stored canReply belongs to an earlier process; the reply action only lives in memory.
             items.firstOrNull()?.let {
@@ -373,6 +377,13 @@ class StateRepository private constructor(private val context: Context) {
             items.release()
         }
     }
+
+    /**
+     * A call that never ends would hold the lock, and with it every message, so it counts as failed.
+     * Seen on an emulated phone with no watch set up: the first call fails, the next ones never end.
+     */
+    private suspend fun <T> Task<T>.inTime(): T =
+        (withTimeoutOrNull(DATA_LAYER_MILLIS) { Result.success(await()) } ?: throw IOException("no answer from the Data Layer")).getOrThrow()
 
     /** The stored state, read from the DataItem first if this process has not yet. */
     suspend fun current(): PhoneState = mutex.withLock {
