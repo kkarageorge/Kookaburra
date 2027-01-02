@@ -18,6 +18,7 @@ public class VoiceBriefTest {
     assertTrue(p.contains("- On Mondays, keep the weekend short.\n"));
     assertFalse(p.contains("That's everything for now"));
     assertTrue(p.endsWith("you start with topic 1."));
+    assertTrue(p.contains("carry on from where we stopped"));
   }
 
   @Test public void saysSoWhenThereIsNothingYet() {
