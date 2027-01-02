@@ -117,7 +117,7 @@ class ClaudeSetup : Activity() {
             }.also(::addView)
         }
         card("Test: Talk Through Your Watch") {
-            addView(quiet("Opens a call to nobody, moves its sound to your watch, then starts Claude. It may not work: Claude can ignore the watch."))
+            addView(quiet("Tries three ways to have Claude listen through your watch, and stops at the first that works. Takes about three minutes. Keep the phone unlocked."))
             watchResult = text("").also(::addView)
             watchButton = button("Start the test") {
                 when {
