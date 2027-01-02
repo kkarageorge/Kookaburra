@@ -4,6 +4,9 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothHeadset
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -35,9 +38,9 @@ import personal.cartalk.core.Talk
 
 /**
  * A TEST, not a feature: can Claude's live voice use the watch's microphone and speaker? The watch takes sound from the
- * phone only during a call, and Claude won't start voice mode during one (seen on KK's phone, 2-Jan-2027). So this opens
- * a call of Kookaburra's own, to nobody, moves its sound to the watch, and tries two orders: hang up and then start
- * Claude, and Claude first and then the call. Nothing is dialled or recorded.
+ * phone only during a call, and Claude won't start voice mode during one (seen on KK's phone, 2-Jan-2027). So this first
+ * opens the watch's microphone the way a voice assistant would, without a call. Then it uses a call of Kookaburra's own,
+ * to nobody, in two orders: hang up and then start Claude, and Claude first and then the call. Nothing is dialled or recorded.
  * Main thread only.
  */
 @Suppress("DEPRECATION") // the newer call-endpoint functions need Android 14
@@ -47,7 +50,9 @@ object WatchCall {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var job: Job? = null
     private var call: Call? = null
-    private var firstTry = ""
+    private var earlier = ""
+    private var headsets: BluetoothHeadset? = null
+    private var listening: BluetoothDevice? = null
 
     /** Set while the sound link to the watch is held open without a call. */
     private var keptOn: AudioManager? = null
@@ -59,7 +64,7 @@ object WatchCall {
 
     fun start(context: Context) {
         if (running) return
-        firstTry = ""
+        earlier = ""
         val app = context.applicationContext
         job = scope.launch { run(app) }
     }
@@ -73,39 +78,87 @@ object WatchCall {
         val audio = context.getSystemService(AudioManager::class.java)
         val talk = context.app.talk
 
-        // 1: a call wakes the sound link to the watch. Hang up, and start Claude while the link may still be there.
+        // 1: the way a headset opens its microphone for a voice assistant. No call, so nothing for Claude to refuse.
+        say("Try 1 of 3: asking the watch to listen")
+        val asked = listen(context)
+        val first = if (asked != null) asked else if (startClaude(talk)) microphone(audio) else "Claude didn't start"
+        if (first == BLUETOOTH) return talkNow(talk, "Try 1 worked")
+        earlier = "Try 1, as a voice assistant: $first. "
+        stopListening()
+        if (!quiet(talk)) return end("Claude didn't close")
+
+        // 2: a call wakes the sound link to the watch. Hang up, and start Claude while the link may still be there.
         if (!callOnWatch(context)) return
-        Report.add("Watch test 1: during the call, apps can use a Bluetooth microphone: ${bluetooth(audio) != null}")
+        Report.add("Watch test 2: during the call, apps can use a Bluetooth microphone: ${bluetooth(audio) != null}")
         hangUp()
         delay(1000)
         val left = bluetooth(audio)
         val held = left != null && Build.VERSION.SDK_INT >= 31 && audio.setCommunicationDevice(left)
         if (held) keptOn = audio
-        Report.add("Watch test 1: after the call, still there: ${left != null}, kept: $held")
-        say("Try 1 of 2: the call is over. Starting Claude")
-        val first = if (startClaude(talk)) microphone(audio) else "Claude didn't start"
-        if (first == BLUETOOTH) return talkNow(talk, "Try 1 worked")
-        firstTry = "Try 1, hang up first: $first. "
+        Report.add("Watch test 2: after the call, still there: ${left != null}, kept: $held")
+        say("Try 2 of 3: the call is over. Starting Claude")
+        val second = if (startClaude(talk)) microphone(audio) else "Claude didn't start"
+        if (second == BLUETOOTH) return talkNow(talk, "Try 2 worked")
+        earlier += "Try 2, hang up first: $second. "
         letGo()
 
-        // 2: Claude won't start during a call, but may carry on when one opens.
+        // 3: Claude won't start during a call, but may carry on when one opens.
         if (!talk.busy) {
             talk.start(fresh = true)
-            if (!settled(talk)) return end("Try 2, Claude first: Claude didn't start")
+            if (!settled(talk)) return end("Try 3, Claude first: Claude didn't start")
         }
-        say("Try 2 of 2: Claude is on. Opening the call")
+        say("Try 3 of 3: Claude is on. Opening the call")
         if (!callOnWatch(context)) return
         delay(5000) // time for Claude to pause, and for the helper to press "Tap to resume"
-        val second = if (talk.busy) microphone(audio) else "Claude stopped"
-        if (second == BLUETOOTH) return talkNow(talk, "Try 2 worked")
+        val third = if (talk.busy) microphone(audio) else "Claude stopped"
+        if (third == BLUETOOTH) return talkNow(talk, "Try 3 worked")
         talk.stop()
-        end("Try 2, Claude first: $second")
+        end("Try 3, Claude first: $third")
     }
 
     private suspend fun talkNow(talk: Talk, words: String) {
         say("$words: Claude's microphone is over Bluetooth. Talk into the watch now")
         talk.state.first { !it.busy }
         end("$words, and Claude has stopped")
+    }
+
+    private suspend fun quiet(talk: Talk): Boolean {
+        talk.stop()
+        return withTimeoutOrNull(20000) { talk.state.first { !it.busy && it.phase != Talk.Phase.STOPPING } } != null
+    }
+
+    /** Null when the watch has opened its microphone link, otherwise why not. */
+    @SuppressLint("MissingPermission") // a refusal is one of the answers
+    private suspend fun listen(context: Context): String? {
+        val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return "no Bluetooth"
+        adapter.getProfileProxy(
+            context,
+            object : BluetoothProfile.ServiceListener {
+                override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) { headsets = proxy as BluetoothHeadset }
+                override fun onServiceDisconnected(profile: Int) { headsets = null }
+            },
+            BluetoothProfile.HEADSET,
+        )
+        withTimeoutOrNull(4000) { while (headsets == null) delay(200) }
+        val headsets = headsets ?: return "Bluetooth didn't answer"
+        return try {
+            val watch = headsets.connectedDevices.firstOrNull { it.isWatch(context) } ?: return "no watch connected for calls"
+            if (!headsets.startVoiceRecognition(watch)) return "the watch refused"
+            listening = watch
+            withTimeoutOrNull(6000) { while (!headsets.isAudioConnected(watch)) delay(200) } ?: return "the watch's microphone didn't open"
+            Report.add("Watch test 1: the watch's sound link is open")
+            null
+        } catch (e: SecurityException) {
+            Report.add("Watch test 1: ${e.message}")
+            "Android doesn't allow it"
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun stopListening() {
+        val watch = listening ?: return
+        listening = null
+        try { headsets?.stopVoiceRecognition(watch) } catch (e: SecurityException) { Report.add("Watch test 1: ${e.message}") }
     }
 
     private suspend fun startClaude(talk: Talk): Boolean {
@@ -177,6 +230,7 @@ object WatchCall {
         say(words)
         hangUp()
         letGo()
+        stopListening()
         job?.cancel()
     }
 
@@ -193,7 +247,7 @@ object WatchCall {
     }
 
     private fun say(words: String) {
-        result = firstTry + words
+        result = earlier + words
         Report.add("Watch test: $words")
     }
 

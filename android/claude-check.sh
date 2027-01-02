@@ -133,6 +133,7 @@ step pause; want "CAR state=2 title=Testing paused" "and pauses by name"
 # the test of the watch's microphone: an emulator has no watch, so it must open its call, say so, and hang up
 adb shell pm grant $P android.permission.BLUETOOTH_CONNECT
 step watchcall
+want "Watch test: Try 1 of 3" "the watch test starts"
 want "Watch test: 0 Bluetooth devices for calls" "the watch test opens its call"
 want "Watch test: Android doesn't offer the watch" "and says that there is no watch"
 sleep 2; never "StandIn *: voice on" "without starting Claude"
