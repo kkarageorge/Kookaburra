@@ -1,6 +1,8 @@
 package personal.cartalk.watch
 
 import android.app.Activity
+import android.app.RemoteInput
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.graphics.Color
@@ -12,38 +14,76 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.Log
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import androidx.wear.input.RemoteInputIntentHelper
 import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.Wearable
 
 /**
- * One push: opening this asks Kookaburra on the phone to start Claude's voice mode. After that the whole screen is one
- * button, stop or start again. It buzzes once when Claude is ready for you, twice if it couldn't start.
- * It holds no microphone and no internet permission: the conversation is on the phone.
+ * One push: opening this asks Kookaburra on the phone to start Claude's voice mode in the project chosen for the watch.
+ * The first screen is one button, stop or start again. Below it: write a message instead (the watch's own dictation or
+ * keyboard), and the other projects. It buzzes once when Claude is ready or has answered, twice if something went wrong.
+ * It holds no microphone and no internet permission: Claude is on the phone.
  */
 class TalkActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private val noAnswer = Runnable { show("PROBLEM", "No answer", "Open Kookaburra on your phone, then tap to try again") }
-    private val fromPhone = MessageClient.OnMessageReceivedListener { if (it.path == STATE) main.post { heard(String(it.data)) } }
+    private val noReply = Runnable { heardReply("PROBLEM\nNo answer. Open Kookaburra on your phone, then try again") }
+    private val sendNow = Runnable { send() }
+    private val fromPhone = MessageClient.OnMessageReceivedListener {
+        val words = String(it.data ?: ByteArray(0))
+        main.post {
+            if (isDestroyed) return@post
+            when (it.path) {
+                STATE -> heard(words)
+                LIST -> heardList(words)
+                REPLY -> heardReply(words)
+            }
+        }
+    }
     private lateinit var circle: ImageView
     private lateinit var title: TextView
     private lateinit var hint: TextView
+    private lateinit var home: ScrollView
+    private lateinit var more: LinearLayout
+    private lateinit var chat: ScrollView
+    private lateinit var chatTitle: TextView
+    private lateinit var chatText: TextView
+    private lateinit var chatButtons: LinearLayout
     private var phase = ""
+
+    /** The project in use: its id (empty until the phone has said, then the phone's own choice) and its short name. */
+    private var id = ""
+    private var name = ""
+
+    /** The step a written message is at, empty when there is none on the screen. */
+    private var step = ""
+    private var words = ""
 
     /** This opening already asked to start, so coming to the front doesn't have to ask what is going on. */
     private var justAsked = false
 
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
-        setContentView(screen())
+        setContentView(LinearLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            addView(homeScreen(), LinearLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            addView(chatScreen(), LinearLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        })
+        home.requestFocus() // so the bezel scrolls it
         Wearable.getMessageClient(this).addListener(fromPhone)
+        heardList("") // writing to Claude works before the list is in
         // Coming back from the recent apps, or rebuilt by the watch, is not a push.
         val again = saved != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (again) show("", "Claude", "One moment") else pushed(intent)
+        ask(PROJECTS, quiet = true)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -58,22 +98,40 @@ class TalkActivity : Activity() {
     }
 
     override fun onDestroy() {
-        main.removeCallbacks(noAnswer)
+        main.removeCallbacksAndMessages(null)
         Wearable.getMessageClient(this).removeListener(fromPhone)
         super.onDestroy()
     }
 
-    private fun pushed(intent: Intent) {
-        justAsked = true
-        val sample = intent.getStringExtra("sample")
-        // test copies only: shows a made-up answer from the phone
-        if (sample != null && applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) return heard(sample.replace('|', '\n'))
-        start()
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (step.isNotEmpty()) closeChat() else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
-    private fun start() {
+    private fun pushed(intent: Intent) {
+        justAsked = true
+        // test copies only: shows a made-up answer from the phone
+        val test = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        val sample = intent.getStringExtra("sample")?.replace('|', '\n')
+        if (test && sample != null) {
+            when (intent.getStringExtra("as")) {
+                "list" -> { closeChat(); heardList(sample); main.post { home.scrollTo(0, circle.rootView.height * 3 / 4) } }
+                "reply" -> { step = "WAITING"; heardReply(sample) }
+                else -> { closeChat(); heard(sample) }
+            }
+            return
+        }
+        closeChat()
+        home.scrollTo(0, 0)
+        start("")
+    }
+
+    // ---- talking ----
+
+    /** [project] is an id from the list, or empty for the one the phone has chosen for the watch. */
+    private fun start(project: String) {
         show("STARTING", "Opening Claude", "On your phone")
-        ask(START)
+        ask(START, project)
     }
 
     private fun tapped() {
@@ -83,32 +141,37 @@ class TalkActivity : Activity() {
                 ask(STOP)
             }
             "STOPPING" -> {}
-            else -> start()
+            else -> start(id)
         }
     }
 
-    private fun ask(path: String) {
-        main.removeCallbacks(noAnswer)
-        main.postDelayed(noAnswer, 8000)
+    private fun ask(path: String, data: String = "", quiet: Boolean = false) {
+        val wait = if (path == SAY) noReply else noAnswer
+        if (!quiet) {
+            main.removeCallbacks(wait)
+            main.postDelayed(wait, 8000)
+        }
+        val failed = { if (!quiet) notConnected(path) }
         Wearable.getNodeClient(this).connectedNodes
             .addOnSuccessListener { nodes ->
-                if (nodes.isEmpty()) return@addOnSuccessListener notConnected()
+                if (nodes.isEmpty()) return@addOnSuccessListener failed()
                 for (node in nodes) {
-                    Wearable.getMessageClient(this).sendMessage(node.id, path, null).addOnFailureListener { notConnected() }
+                    Wearable.getMessageClient(this).sendMessage(node.id, path, data.toByteArray()).addOnFailureListener { failed() }
                 }
             }
-            .addOnFailureListener { notConnected() }
+            .addOnFailureListener { failed() }
     }
 
-    private fun notConnected() {
+    private fun notConnected(path: String) {
         if (isDestroyed) return
+        if (path == SAY) return heardReply("PROBLEM\nPhone not connected")
         main.removeCallbacks(noAnswer)
         show("PROBLEM", "Phone not connected", "Tap to try again")
     }
 
     private fun heard(words: String) {
         val lines = words.split("\n")
-        if (isDestroyed || lines.size != 3) return
+        if (lines.size != 3) return
         main.removeCallbacks(noAnswer)
         show(lines[0], lines[1], lines[2])
     }
@@ -132,18 +195,171 @@ class TalkActivity : Activity() {
         getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(pattern, -1))
     }
 
-    private fun screen() = LinearLayout(this).apply {
+    // ---- the projects ----
+
+    /** One per line: the id, a space, the short name. The first is the one the phone has chosen for the watch. */
+    private fun heardList(words: String) {
+        val projects = words.lines().filter { ' ' in it }.map { it.substringBefore(' ') to it.substringAfter(' ') }
+        if (projects.isNotEmpty() && projects.none { it.first == id }) choose(projects[0])
+        Log.i("ClaudeWatch", "LIST: ${projects.size}")
+        more.removeAllViews()
+        more.addView(row(if (name.isEmpty()) "Write to Claude" else "Write to $name", GOLD) { write() })
+        if (projects.size > 1) more.addView(label(14f, GREY).apply { text = "Talk in"; setPadding(0, dp(10), 0, dp(2)) })
+        if (projects.size > 1) for (project in projects) more.addView(row(project.second, DARK) { picked(project, words) })
+    }
+
+    private fun choose(project: Pair<String, String>) {
+        id = project.first
+        name = if (project.first == "new") "a new chat" else project.second
+    }
+
+    private fun picked(project: Pair<String, String>, list: String) {
+        if (phase == "STARTING" || phase == "TALKING" || phase == "STOPPING") {
+            home.smoothScrollTo(0, 0) // one conversation at a time: the button up there stops it
+            return
+        }
+        choose(project)
+        heardList(list)
+        home.smoothScrollTo(0, 0)
+        start(id)
+    }
+
+    // ---- a written message ----
+
+    /** The watch's own screen for dictating or typing. */
+    private fun write() {
+        val input = RemoteInput.Builder(WORDS).setLabel(if (name.isEmpty()) "Message Claude" else "Message $name").build()
+        val intent = RemoteInputIntentHelper.createActionRemoteInputIntent()
+        RemoteInputIntentHelper.putRemoteInputsExtra(intent, listOf(input))
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, 1)
+        } catch (_: ActivityNotFoundException) {
+            step = "PROBLEM"
+            heardReply("PROBLEM\nThis watch has no screen for writing")
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(request: Int, result: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(request, result, data)
+        justAsked = true
+        words = data?.let(RemoteInput::getResultsFromIntent)?.getCharSequence(WORDS)?.toString()?.trim().orEmpty()
+        if (words.isEmpty()) return
+        // Dictation mishears. There is a moment to call it back.
+        step = "CONFIRM"
+        chat(if (name.isEmpty()) "Sending to Claude" else "Sending to $name", words, "Cancel" to ::closeChat, "Send now" to ::send)
+        main.postDelayed(sendNow, 5000)
+    }
+
+    private fun send() {
+        main.removeCallbacks(sendNow)
+        if (step != "CONFIRM") return
+        step = "SENDING"
+        chat("Sending", words, "Close" to ::closeChat)
+        ask(SAY, id + "\n" + words)
+    }
+
+    private fun heardReply(answer: String) {
+        if (step.isEmpty() || step == "CONFIRM") return
+        main.removeCallbacks(noReply)
+        val before = step
+        step = answer.substringBefore('\n')
+        val text = answer.substringAfter('\n', "")
+        Log.i("ClaudeWatch", "REPLY $step")
+        when (step) {
+            "SENDING" -> chat("Sending", words, "Close" to ::closeChat)
+            "WAITING" -> chat("Claude is thinking", words, "Close" to ::closeChat)
+            "READING" -> chat("Claude is answering", text, "Close" to ::closeChat)
+            "DONE" -> chat("Claude", text, "Write back" to ::write, "Close" to ::closeChat)
+            "PROBLEM" -> chat("Not sent", text, "Write again" to ::write, "Close" to ::closeChat)
+            else -> return closeChat()
+        }
+        if (step != before) if (step == "DONE") buzz(0, 120) else if (step == "PROBLEM") buzz(0, 60, 120, 60)
+    }
+
+    private fun chat(top: String, text: String, vararg buttons: Pair<String, () -> Unit>) {
+        if (chat.visibility != View.VISIBLE) chat.scrollTo(0, 0)
+        home.visibility = View.GONE
+        chat.visibility = View.VISIBLE
+        chat.requestFocus()
+        chatTitle.text = top
+        chatText.text = text
+        chatButtons.removeAllViews()
+        buttons.forEachIndexed { i, (label, run) -> chatButtons.addView(row(label, if (i == 0 && buttons.size > 1) GOLD else DARK, run)) }
+        // Waiting for an answer isn't touching the watch, and the app would be gone when the answer comes.
+        if (step in BUSY) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    /** What was sent stays sent; the phone stops reading the answer. */
+    private fun closeChat() {
+        main.removeCallbacks(sendNow)
+        main.removeCallbacks(noReply)
+        if (step in BUSY) ask(FORGET, quiet = true)
+        step = ""
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        chat.visibility = View.GONE
+        home.visibility = View.VISIBLE
+        home.requestFocus()
+    }
+
+    // ---- the screens ----
+
+    private fun homeScreen() = scroller().also { home = it }.apply {
+        val page = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(22), dp(20), dp(22), dp(4))
+            // the top of the next row shows, so there is something to scroll for
+            minimumHeight = resources.displayMetrics.heightPixels - dp(24)
+            circle = ImageView(context).apply { setImageResource(R.drawable.talk); setPadding(dp(4), dp(6), dp(4), dp(2)) }
+            title = label(22f, Color.WHITE)
+            hint = label(14f, GREY)
+            addView(circle, LinearLayout.LayoutParams(dp(60), dp(60)))
+            addView(title, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) })
+            addView(hint, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(2) })
+            setOnClickListener { tapped() }
+        }
+        more = column()
+        addView(column().apply {
+            addView(page, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(more, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            setPadding(0, 0, 0, dp(50))
+        })
+    }
+
+    private fun chatScreen() = scroller().also { chat = it }.apply {
+        visibility = View.GONE
+        chatTitle = label(14f, CREAM)
+        chatText = label(16f, Color.WHITE).apply { setLineSpacing(0f, 1.1f) }
+        chatButtons = column()
+        addView(column().apply {
+            setPadding(0, dp(28), 0, dp(50))
+            addView(chatTitle, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { marginStart = dp(40); marginEnd = dp(40) })
+            addView(chatText, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(6); bottomMargin = dp(10); marginStart = dp(20); marginEnd = dp(20) })
+            addView(chatButtons, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        })
+    }
+
+    private fun scroller() = ScrollView(this).apply {
+        isVerticalScrollBarEnabled = false
+        isFocusableInTouchMode = true
+    }
+
+    private fun column() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER
-        setBackgroundColor(Color.BLACK)
-        setPadding(dp(22), dp(8), dp(22), dp(8))
-        circle = ImageView(context).apply { setImageResource(R.drawable.talk); setPadding(dp(4), dp(6), dp(4), dp(2)) }
-        title = label(22f, Color.WHITE)
-        hint = label(14f, Color.rgb(0xD0, 0xD0, 0xD0))
-        addView(circle, LinearLayout.LayoutParams(dp(60), dp(60)))
-        addView(title, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) })
-        addView(hint, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(2) })
-        setOnClickListener { tapped() }
+        gravity = Gravity.CENTER_HORIZONTAL
+    }
+
+    private fun row(words: String, color: Int, run: () -> Unit) = label(16f, Color.WHITE).apply {
+        text = words
+        maxLines = 2
+        minHeight = dp(48)
+        setPadding(dp(12), dp(6), dp(12), dp(6))
+        background = GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(color) }
+        setOnClickListener { run() }
+        layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(6); marginStart = dp(18); marginEnd = dp(18) }
     }
 
     private fun label(size: Float, color: Int) = TextView(this).apply {
@@ -159,9 +375,18 @@ class TalkActivity : Activity() {
         const val START = "/talk/start"
         const val STOP = "/talk/stop"
         const val ASK = "/talk/ask"
+        const val PROJECTS = "/talk/projects"
+        const val SAY = "/talk/say"
+        const val FORGET = "/talk/forget"
         const val STATE = "/talk/state"
+        const val LIST = "/talk/list"
+        const val REPLY = "/talk/reply"
+        const val WORDS = "words"
+        val BUSY = setOf("SENDING", "WAITING", "READING")
         val GOLD = Color.rgb(0x6B, 0x54, 0x10)
         val CREAM = Color.rgb(0xF4, 0xF1, 0xE4)
         val RED = Color.rgb(0x9B, 0x2C, 0x2C)
+        val GREY = Color.rgb(0xD0, 0xD0, 0xD0)
+        val DARK = Color.rgb(0x2E, 0x2C, 0x26)
     }
 }

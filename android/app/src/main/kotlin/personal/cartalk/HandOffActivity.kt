@@ -108,7 +108,7 @@ class HandOffActivity : Activity() {
     private fun finishWith(ok: Boolean, why: String) {
         if (done) return
         done = true
-        if (muse) app.muse.handedOff(ok, why) else app.talk.handedOff(ok, why)
+        if (muse) app.muse.handedOff(ok, why) else if (app.ask.busy) app.ask.handedOff(ok, why) else app.talk.handedOff(ok, why)
         if (how != Opening.ASSISTANT) return finish()
         // The assistant belongs to this screen for a moment, so don't vanish from under it.
         scope.launch {

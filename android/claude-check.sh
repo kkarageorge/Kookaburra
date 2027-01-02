@@ -104,6 +104,15 @@ want "WATCH STARTING.Opening Claude.Testing" "the watch names the pinned project
 want "opened https://claude.ai/code/project/chan_TestProject1" "a push on the watch opens that project"
 want "WATCH TALKING" "and talks"
 step watch:stop; want "StandIn *: voice off" "and stops"
+step watch:projects; want "WATCH list chan_TestProject1 Testing.new New chat" "the watch gets the projects, the one it opens first"
+step watch:start:chan_Gone; want "WATCH PROBLEM.Project not pinned" "a project that isn't pinned is never swapped for another"
+adb shell input keyevent HOME; sleep 2
+step watch:say:chan_TestProject1:add_milk_to_the_list
+want "opened https://claude.ai/code/project/chan_TestProject1" "a written message opens its project"
+want "StandIn *: sent add milk to the list" "is typed and sent"
+want "WATCH reply WAITING" "the watch hears that it was sent"
+want "WATCH reply DONE.You said: add milk to the list" "and gets Claude's reply, without the buttons around it"
+never "StandIn *: (WRONG|voice on)" "without voice mode"
 step claude:project:chan_TestProject1; want "CAR state=3 title=Talking to Claude .*sub=Testing" "the car can start it again"
 step claude:new; want "CAR state=6 title=Switching to a new chat" "another Claude chat closes this one first"
 want "opened https://claude.ai/new" "and then opens"
