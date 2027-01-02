@@ -182,4 +182,9 @@ class MuseTalkTest {
         for (name in listOf("Video call", "Missed call", "End call", "Call history", "New chat", "Voice settings", "Call Mum"))
             assertNull(name, topRight(name).callButton)
     }
+
+    @Test fun `a hang-up button can be as wide as the screen`() {
+        val wide = UiNode(label = "End call", clickable = true, left = 20, top = 2200, right = 1060, bottom = 2300)
+        assertTrue(MuseScreen(listOf(UiNode(right = 1080, bottom = 2400).add(wide))).inCall)
+    }
 }

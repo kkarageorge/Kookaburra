@@ -14,9 +14,9 @@ class MuseScreen(private val roots: List<UiNode> = emptyList()) {
     /** Starts a voice call. It sits at the top right of the chat; the same words in a message don't count. */
     val callButton: UiNode? by lazy {
         roots.firstNotNullOfOrNull { root ->
-            if (root.all().any { it.says(HANG_UP) }) return@firstNotNullOfOrNull null
+            if (root.all().any { it.says(HANG_UP) && it.button(root) != null }) return@firstNotNullOfOrNull null
             root.all().filter { it.says(CALL) && it.inTopRight(root) }
-                .mapNotNull { it.button(root) }.maxByOrNull { it.centerX }
+                .mapNotNull { it.button(root) }.filter { it.width <= root.width / 2 }.maxByOrNull { it.centerX }
         }
     }
 
@@ -67,8 +67,8 @@ class MuseScreen(private val roots: List<UiNode> = emptyList()) {
         fun UiNode.says(names: Regex) = names.matches(clean(label)) || names.matches(clean(text))
         fun UiNode.inTopRight(root: UiNode) = centerY < root.top + root.height / 5 && centerX > root.centerX
 
-        /** What to press for this label. A big clickable area around it would do something else. */
+        /** What to press for this label. It may be as wide as the screen, but a tall clickable area around it would do something else. */
         fun UiNode.button(root: UiNode) = andParents().take(4)
-            .firstOrNull { it.clickable }?.takeIf { it.enabled && it.width <= root.width / 2 && it.height <= root.height / 4 }
+            .firstOrNull { it.clickable }?.takeIf { it.enabled && it.height <= root.height / 4 }
     }
 }
