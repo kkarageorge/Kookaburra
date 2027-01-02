@@ -46,6 +46,9 @@ class Talk(
     val busy get() = state.value.busy
     private val phase get() = state.value.phase
 
+    /** Called first when a conversation starts: whatever else is using Claude's screen has to let go. */
+    var beforeStart: () -> Unit = {}
+
     private val policy = ResumePolicy()
     private var touchedBanner = false
     private var chat: Chat? = null
@@ -139,6 +142,7 @@ class Talk(
     /** Starts a conversation in a new chat, in [project] if there is one, or in the chat that was open last. */
     fun start(fresh: Boolean, project: Project? = null, prompt: String? = null) {
         if (busy) return
+        beforeStart()
         // The project's name stays out of the log, which can be shared. So does the prompt.
         log("Start, " + if (prompt != null) "new chat with a message first" else if (project != null) "pinned project" else if (fresh) "new chat" else "current chat")
         val trouble = when {

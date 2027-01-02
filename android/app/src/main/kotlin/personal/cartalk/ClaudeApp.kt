@@ -5,6 +5,7 @@ import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import personal.cartalk.core.Ask
 import personal.cartalk.core.MuseTalk
 import personal.cartalk.core.Options
 import personal.cartalk.core.Project
@@ -21,6 +22,16 @@ class ClaudeApp private constructor(context: Context) {
             audio = AndroidAudio(context),
             car = car,
             options = options,
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+            now = SystemClock::elapsedRealtime,
+            log = Report::add,
+        ).also { it.beforeStart = { ask.stop() } }
+    }
+
+    /** A written message from the watch. Never at the same time as [talk]. */
+    val ask by lazy {
+        Ask(
+            phone = phone,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
             now = SystemClock::elapsedRealtime,
             log = Report::add,

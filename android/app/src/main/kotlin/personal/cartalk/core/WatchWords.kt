@@ -25,6 +25,14 @@ object WatchWords {
     /** Muse has the microphone, so Claude can't start. */
     val museOn = "${Phase.PROBLEM.name}\nMuse is on a call\nEnd it first, then tap to try again"
 
+    val projectGone = "${Phase.PROBLEM.name}\nProject not pinned\nPin it again in Kookaburra on your phone"
+
+    /** A written message: the step on the first line, then the reply so far or what went wrong. */
+    fun of(state: Ask.State): String = state.step.name + "\n" + (if (state.text.length > LONGEST) state.text.take(LONGEST) + "\u2026" else state.text)
+
+    /** A message to the watch may not be much longer than this, and nobody reads more on a watch. */
+    private const val LONGEST = 6000
+
     /** The car's wording, without its reminder to park. */
     private fun plain(error: String) =
         error.replace(Regex("When parked, (.)")) { it.groupValues[1].uppercase() }

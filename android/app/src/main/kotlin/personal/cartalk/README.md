@@ -13,6 +13,8 @@ https://github.com/joshunrau/talk-to-claude. To take a later fix, compare with t
 - Watch (2-Jan-2027): `WatchLink`/`WatchService` start and stop a conversation when the watch app (`android/wear`) asks, and tell it
   the status (`core/WatchWords`). The watch has no microphone or internet permission: the sound is the phone's or its earbuds'.
   It opens the first pinned project, or the one picked with Use on watch in `ClaudeSetup`, or a new chat (`Project.onWatch`).
+  It also lists the pinned projects, and sends a written message (`core/Ask`): typed into the project's chat, sent, and the reply read
+  off the screen by wording and position (`ClaudeScreen.reply`). A new Claude version can break that; it never types over a draft.
   Same application id and signing key as the phone app, or Google won't pass the messages. Published in its own release, `watch`.
 
 Rules

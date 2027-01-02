@@ -3,9 +3,13 @@ package testclaude;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -27,10 +31,30 @@ public class StandIn extends Activity {
     if (link != null && link.contains("project")) {
       // a title bar: ClaudeScreen only trusts a project name in the top sixth of the screen
       LinearLayout bar = new LinearLayout(this); bar.addView(label("Test Project")); bar.addView(button("Open overview", () -> { })); page.addView(bar);
-      space(); page.addView(button("Voice Mode", () -> voice(false)));
+      space(); composer();
     } else {
       page.addView(label("Incognito chat")); space(); page.addView(label("Ask Claude")); page.addView(button("Talk with Claude", () -> voice(false)));
     }
+  }
+
+  /** A message box: the button beside it starts voice mode, or sends once something is typed. Each message gets an answer. */
+  private void composer() {
+    EditText box = new EditText(this); Button voice = button("Voice Mode", () -> voice(false));
+    Button send = button("Send message", () -> {
+      String said = box.getText().toString(); Log.i("StandIn", "sent " + said);
+      while (page.getChildCount() > 1) page.removeViewAt(1);
+      TextView mine = new TextView(this); mine.setText(said); page.addView(mine);
+      TextView thinking = new TextView(this); thinking.setText("Thinking\u2026"); page.addView(thinking);
+      space(); composer();
+      page.postDelayed(() -> { thinking.setText("You said: " + said); page.addView(button("Copy message", () -> Log.i("StandIn", "WRONG copy")), 3); }, 3000);
+    });
+    send.setVisibility(View.GONE);
+    box.addTextChangedListener(new TextWatcher() {
+      @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+      @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+      @Override public void afterTextChanged(Editable e) { send.setVisibility(e.length() > 0 ? View.VISIBLE : View.GONE); voice.setVisibility(e.length() > 0 ? View.GONE : View.VISIBLE); }
+    });
+    page.addView(box); page.addView(voice); page.addView(send);
   }
 
   private void voice(boolean paused) {

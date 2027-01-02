@@ -101,6 +101,29 @@ class ClaudeScreen(private val roots: List<UiNode> = emptyList()) {
             ?.let { ClaudeScreen(listOf(it)) }
     }
 
+    /** [finished]: Claude shows the buttons that come under a complete reply. */
+    class Reply(val text: String, val finished: Boolean)
+
+    /**
+     * What is written under the message [sent], or null if that message isn't on the screen. With [seen], a message that
+     * has scrolled off the top is fine: then everything in the chat is the end of the reply. Never log it.
+     */
+    fun reply(sent: String, seen: Boolean = false): Reply? = roots.firstNotNullOfOrNull { root ->
+        val floor = root.visible().filter { it.editable }.maxOfOrNull { it.top } ?: return@firstNotNullOfOrNull null
+        val start = clean(sent).take(80)
+        val mine = root.visible().filter { !it.editable && it.bottom <= floor && clean(it.text).startsWith(start) }.maxByOrNull { it.bottom }
+        if (mine == null && !seen) return@firstNotNullOfOrNull null
+        val from = mine?.bottom ?: (root.top + root.height / 6)
+        val under = root.visible().filter { it.top >= from && it.bottom <= floor }.toList()
+        val lines = under.filter { node ->
+            val text = clean(node.text)
+            text.isNotEmpty() && node.all().drop(1).none { it.text.isNotBlank() } &&
+                node.andParents().take(3).none { it.role == "Button" } &&
+                activityOf(node.text) == null && !STATUS_WORD.matches(status(node.text)) && !text.startsWith(DISCLAIMER)
+        }.map { it.text.trim() }
+        Reply(lines.joinToString("\n"), under.any { clean(it.label) in MESSAGE_CONTROLS })
+    }
+
     /** The control that starts voice mode. The lowest one wins, so a chat message can't be taken for it. */
     val voiceButton: UiNode? get() = lowest(VOICE)
 
@@ -160,6 +183,7 @@ class ClaudeScreen(private val roots: List<UiNode> = emptyList()) {
             ),
             Activity.SPEAKING to setOf("speaking", "talking", "responding", "tap to interrupt"),
         )
+        private const val DISCLAIMER = "claude is ai and can make mistakes"
         private val STATUS_WORD = Regex("[a-z]{3,14}ing")
 
         private fun status(s: String) =
