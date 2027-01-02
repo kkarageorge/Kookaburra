@@ -305,11 +305,14 @@ const fmtT=s=>{const[h,m]=T24(s).split(':').map(Number);return (((h+11)%12)+1)+(
 const SECS=[['work','Work'],['admin','Family and life admin'],['social','Social']];
 const secName=k=>(SECS.find(s=>s[0]===k)||[,k])[1];
 const safe=(name,fn)=>{try{fn();setAlert('part-'+name,'')}catch(e){console.error(e);setAlert('part-'+name,`Part of today's briefing (${name}) didn't load. Ask Claude to rebuild it.`)}};
+let DAYOFF=false;const WORKCARD={petrelis:1,lor:1};
 function applyData(obj){
 /* ---------- data, cleaned so one bad row can't blank the page ---------- */
 D=obj&&typeof obj==='object'?{...obj}:{};D.date=str(D.date);D.title=str(D.title);
 D.agenda=arr(D.agenda).filter(e=>e&&okT(e.start)&&e.title).map(e=>({...e,title:str(e.title),where:str(e.where),end:okT(e.end)&&hm(e.end)>hm(e.start)?e.end:''})).sort((p,q)=>hm(p.start)-hm(q.start));
 D.week=arr(D.week).filter(e=>e&&e.title).map(e=>({...e,day:str(e.day),title:str(e.title),time:okT(e.time)?str(e.time):'',end:okT(e.end)&&okT(e.time)&&hm(e.end)>hm(e.time)?str(e.end):'',where:str(e.where),allDay:e.allDay===true||!okT(e.time)}));
+/* 2-Jan KK: on a day off (weekend, WA public holiday, leave) no LOR or Petrelis work shows anywhere. The refresh sets dayType. */
+DAYOFF=D.dayType==='dayoff';if(DAYOFF){const w=e=>e&&(e.cal==='lor'||e.cal==='petrelis');D.agenda=D.agenda.filter(e=>!w(e));D.week=D.week.filter(e=>!w(e));D.work=[]}
 for(const k of ['work','admin','social'])D[k]=arr(D[k]).filter(x=>x&&x.id!=null&&x.t).map(x=>({...x,id:String(x.id),t:String(x.t),d:str(x.d),tag:str(x.tag)}));
 setAlert('stale','');if(D.date&&D.date<TODAY&&(new Date().getHours()*60+new Date().getMinutes())>=390)setAlert('stale',`This is ${D.title||dayLabel(D.date)}'s briefing. Today's hasn't run yet.`);
 
@@ -466,9 +469,9 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-go]');if
 document.addEventListener('keydown',ev=>{const t=ev.target.closest&&ev.target.closest('[data-go]');if(t&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();goLink(t.dataset.go,t.dataset.goapp)}});
 document.addEventListener('keydown',ev=>{const t=ev.target.closest&&ev.target.closest('[data-tile]');if(t&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();tileTap(t)}});
 function drawSide(){
- const box=$('side'),want=new Set(stats.map(s=>s.id));
+ const box=$('side'),sideVis=DAYOFF?stats.filter(s=>!WORKCARD[s.id]):stats,want=new Set(sideVis.map(s=>s.id));
  for(const s of [...box.children])if(!want.has(s.dataset.key))s.remove();
- stats.forEach(({id,v},i)=>{let sec=null;for(const c of box.children)if(c.dataset.key===id){sec=c;break}
+ sideVis.forEach(({id,v},i)=>{let sec=null;for(const c of box.children)if(c.dataset.key===id){sec=c;break}
   if(!sec){sec=document.createElement('section');sec.className='panel';sec.dataset.key=id;sec.id='p-'+id;sec.innerHTML='<div class="bx"><div class="sh"></div><ul class="rows"></ul><p class="ovn" hidden></p></div><div class="sh2"></div>'}
   const lines=arr(v.lines).filter(l=>l&&l.label!=null).slice(0,6),n=lines.length;
   const cols=n===4?4:n>=3?3:Math.max(n,1);
@@ -540,7 +543,7 @@ function pmSettings(){const A=window.KookaburraAndroid,out=[],call=f=>()=>{pmClo
  if(A&&A.claudeSetup)out.push(['Claude in the Car',call('claudeSetup')]);
  if(document.getElementById('pl-acct'))out.push(['Sign out',()=>{const x=document.getElementById('pl-acct');if(x)x.click()}]);
  return out}
-const MINE='kookaburra-v45';window.kbMine=MINE;
+const MINE='kookaburra-v46';window.kbMine=MINE;
 const appVer=()=>{try{return window.KookaburraAndroid&&window.KookaburraAndroid.version?Number(window.KookaburraAndroid.version())||0:0}catch(e){return 0}};
 const verLine=()=>{const v=appVer();return v?'App version '+v:HOSTED&&/\d+$/.test(MINE)?'Version '+MINE.match(/\d+$/)[0]:''};
 let updT=0;
