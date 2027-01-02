@@ -1,0 +1,31 @@
+plugins {
+  id 'com.android.application'
+  id 'org.jetbrains.kotlin.android'
+}
+// The watch's button. Same application id and signing key as the phone app: Google only passes messages between the two if both match.
+android {
+  namespace 'personal.cartalk.watch'
+  compileSdk 35
+  defaultConfig {
+    applicationId 'io.github.kkarageorge.kookaburra'
+    minSdk 30
+    targetSdk 34
+    versionCode Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
+    versionName '1.' + (System.getenv('VERSION_CODE') ?: '1')
+  }
+  def ks = System.getenv('KEYSTORE_PATH')
+  if (ks) {
+    signingConfigs {
+      release {
+        storeFile file(ks)
+        storePassword System.getenv('KEYSTORE_PASSWORD')
+        keyAlias 'kookaburra'
+        keyPassword System.getenv('KEYSTORE_PASSWORD')
+      }
+    }
+  }
+  buildTypes { release { minifyEnabled false; if (ks) signingConfig signingConfigs.release } }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+  kotlinOptions { jvmTarget = '17' }
+}
+dependencies { implementation 'com.google.android.gms:play-services-wearable:19.0.0' }

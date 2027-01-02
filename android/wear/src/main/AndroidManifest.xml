@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-feature android:name="android.hardware.type.watch"/>
+  <uses-permission android:name="android.permission.VIBRATE"/>
+  <application android:label="@string/app" android:icon="@mipmap/ic_launcher" android:allowBackup="false"
+      android:theme="@android:style/Theme.DeviceDefault">
+    <meta-data android:name="com.google.android.wearable.standalone" android:value="false"/>
+    <!-- singleTask: the next push while it is open arrives in onNewIntent -->
+    <activity android:name=".TalkActivity" android:exported="true" android:launchMode="singleTask" android:taskAffinity="">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+      <!-- so it can be picked for press and hold, as the watch's digital assistant -->
+      <intent-filter>
+        <action android:name="android.intent.action.ASSIST"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

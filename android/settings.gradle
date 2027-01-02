@@ -2,5 +2,6 @@ pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal()
 dependencyResolutionManagement { repositories { google(); mavenCentral() } }
 rootProject.name = "Kookaburra"
 include ":app"
+include ":wear" // the watch: one push starts Claude's voice mode on the phone
 include ":test-claude" // a stand-in for the Claude app, for the emulator check only; never published
 include ":test-muse" // the same for the Muse app

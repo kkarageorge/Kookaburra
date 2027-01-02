@@ -58,6 +58,18 @@ for s in Listening Thinking Speaking; do
 done
 step pause; want "CAR state=2 title=Claude paused" "and it stops again"
 
+# the watch's button: the same start and stop, without the car menu
+adb shell input keyevent HOME; sleep 2
+step watch:start
+want "WATCH STARTING.Opening Claude" "the watch hears that Claude is opening"
+want "StandIn *: voice on" "a push on the watch starts voice mode"
+want "WATCH TALKING" "and the watch is told when to talk"
+step watch:start; want "WATCH TALKING" "another push shows the conversation that is running"
+sleep 2; never "StandIn *: (voice off|opened https)" "and doesn't start a second one"
+step watch:stop
+want "StandIn *: voice off" "a tap on the watch leaves voice mode"
+want "WATCH IDLE.Stopped" "and the watch says so"
+
 # Muse: its own voice call, never at the same time as Claude
 adb install -r android/test-muse/build/outputs/apk/debug/test-muse-debug.apk || exit 1
 step claude:muse

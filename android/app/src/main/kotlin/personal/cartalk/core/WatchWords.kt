@@ -1,0 +1,30 @@
+package personal.cartalk.core
+
+import personal.cartalk.core.Talk.Phase
+import personal.cartalk.core.Talk.State
+
+/** What the watch shows for a conversation, and how it travels there: three lines, the phase, the big word and the hint. */
+object WatchWords {
+    fun of(state: State): String {
+        val (title, hint) = when (state.phase) {
+            Phase.STARTING -> "Opening Claude" to "On your phone"
+            Phase.TALKING -> when (state.activity) {
+                Activity.LISTENING -> "Listening"
+                Activity.THINKING -> "Thinking"
+                Activity.SPEAKING -> "Speaking"
+                null -> "Talk now"
+            } to "Tap to stop"
+            Phase.STOPPING -> "Stopping" to "One moment"
+            Phase.PROBLEM -> "Couldn\u2019t start" to plain(CarWords.error(state.detail))
+            Phase.IDLE -> "Stopped" to state.detail.ifEmpty { "Tap to talk" }
+        }
+        return listOf(state.phase.name, title, hint).joinToString("\n") { it.replace('\n', ' ') }
+    }
+
+    /** Muse has the microphone, so Claude can't start. */
+    val museOn = "${Phase.PROBLEM.name}\nMuse is on a call\nEnd it first, then tap to try again"
+
+    /** The car's wording, without its reminder to park. */
+    private fun plain(error: String) =
+        error.replace(Regex("When parked, (.)")) { it.groupValues[1].uppercase() }
+}
