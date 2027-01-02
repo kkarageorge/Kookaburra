@@ -35,6 +35,8 @@ class Talk(
         val project: Project? = null,
         /** What Claude's screen says it is doing, or null if it doesn't say. */
         val activity: Activity? = null,
+        /** Started with a message typed in first, such as the voice briefing. */
+        val briefing: Boolean = false,
     ) {
         val busy get() = phase == Phase.STARTING || phase == Phase.TALKING
     }
@@ -74,7 +76,11 @@ class Talk(
     }
 
     /** What is known about one conversation. */
-    private inner class Chat(val fresh: Boolean, val project: Project?) {
+    private inner class Chat(val fresh: Boolean, val project: Project?, val prompt: String? = null) {
+        /** [prompt] was put in the message box, then sent. */
+        var typed = false
+        var sent = false
+
         val startedAt = now()
 
         /** When Claude was opened, or null while that is still going on. */
@@ -115,6 +121,8 @@ class Talk(
 
         /** The part of the screen where voice mode may be started, or null if it isn't there yet. */
         fun target(screen: ClaudeScreen): ClaudeScreen? = when {
+            prompt != null && sent -> screen.answered
+            prompt != null && typed -> screen
             project != null -> {
                 val page =
                     if (project.threaded) screen.threadedProjectPage(project.name) else screen.projectPage(project.name)
@@ -129,10 +137,10 @@ class Talk(
     // ---- what the car, the phone's screen and the helper ask for ----
 
     /** Starts a conversation in a new chat, in [project] if there is one, or in the chat that was open last. */
-    fun start(fresh: Boolean, project: Project? = null) {
+    fun start(fresh: Boolean, project: Project? = null, prompt: String? = null) {
         if (busy) return
-        // The project's name stays out of the log, which can be shared.
-        log("Start, " + if (project != null) "pinned project" else if (fresh) "new chat" else "current chat")
+        // The project's name stays out of the log, which can be shared. So does the prompt.
+        log("Start, " + if (prompt != null) "new chat with a message first" else if (project != null) "pinned project" else if (fresh) "new chat" else "current chat")
         val trouble = when {
             !phone.claudeInstalled -> "The Claude app isn't installed"
             !phone.helperOn -> "When parked, turn on the helper in Kookaburra"
@@ -141,7 +149,7 @@ class Talk(
         }
         if (trouble != null) return problem(trouble)
 
-        val chat = Chat(fresh || project != null, project).also { this.chat = it }
+        val chat = Chat(fresh || project != null || prompt != null, if (prompt != null) null else project, prompt).also { this.chat = it }
         stopped = false
         touchedBanner = false
         policy.reset(now())
@@ -221,7 +229,7 @@ class Talk(
         var sessionAttempts = 0
         var nextSessionAttempt = chat.startedAt
         var nextAttempt = chat.startedAt
-        val giveUpAfter = if (chat.project != null) GIVE_UP_ON_PROJECT_AFTER else GIVE_UP_AFTER
+        val giveUpAfter = if (chat.prompt != null) GIVE_UP_WITH_PROMPT_AFTER else if (chat.project != null) GIVE_UP_ON_PROJECT_AFTER else GIVE_UP_AFTER
         while (true) {
             delay(TICK)
             if (chat.disconnected()) {
@@ -252,6 +260,24 @@ class Talk(
             if (openFor == null || openFor <= LET_CHAT_LOAD || chat.voice == Voice.ASSISTANT || screen.voiceOpen) continue
             val target = chat.target(screen) ?: continue
 
+            // A message goes in first: type it, send it, and start voice mode once Claude has answered it.
+            if (chat.prompt != null && !chat.sent) {
+                if (!chat.typed) {
+                    val box = target.messageBox ?: continue
+                    if (phone.type(box, chat.prompt)) {
+                        chat.typed = true
+                        log("Typed the message")
+                    }
+                    continue
+                }
+                val send = target.sendButton ?: continue
+                if (phone.press(send)) {
+                    chat.sent = true
+                    log("Sent the message, waiting for Claude's answer")
+                }
+                continue
+            }
+
             // Android can accept a click that Claude ignores. Retry only while the requested composer
             // still shows its voice button, before we've ever seen or heard voice mode.
             val button = if (attempts < 3 && now() >= nextAttempt) target.voiceButton else null
@@ -260,7 +286,7 @@ class Talk(
                 chat.project?.threaded == false && sessionAttempts < 3 && now() >= nextSessionAttempt
             val newSession = if (mayAskSession && target.voiceButton == null) target.newSessionButton else null
             // The assistant would start outside the project.
-            val tryAssistant = chat.project == null && chat.voice == Voice.NONE && age >= TRY_ASSISTANT_AFTER &&
+            val tryAssistant = chat.project == null && chat.prompt == null && chat.voice == Voice.NONE && age >= TRY_ASSISTANT_AFTER &&
                 phone.claudeIsAssistant
             if (button == null && newSession == null && !tryAssistant) continue
             if (chat.disconnected(refresh = true)) {
@@ -550,7 +576,7 @@ class Talk(
     }
 
     private fun set(phase: Phase, detail: String = "") {
-        _state.value = State(phase, detail, fresh = chat?.fresh ?: true, project = chat?.project)
+        _state.value = State(phase, detail, fresh = chat?.fresh ?: true, project = chat?.project, briefing = chat?.prompt != null)
         audio.claudeIsOn(phase == Phase.TALKING)
     }
 
@@ -566,6 +592,9 @@ class Talk(
 
         /** Longer, because there can be two pages to load. */
         const val GIVE_UP_ON_PROJECT_AFTER = 24000L
+
+        /** Claude has to answer the typed message before voice mode can start. */
+        const val GIVE_UP_WITH_PROMPT_AFTER = 60000L
         const val CLOSE_TIMEOUT = 11000L
 
         /** Claude may still show the previous chat for a moment. Don't press the voice button in that one. */

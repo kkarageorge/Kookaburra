@@ -6,6 +6,9 @@ https://github.com/joshunrau/talk-to-claude. To take a later fix, compare with t
 
 - Unchanged from there: `core/` (except one message that names this app, and `Activity`: listening, thinking or speaking, read from Claude's screen), `AndroidAudio`, `AndroidCar`, `AndroidPhone`,
   `HandOffActivity`, `HelperService`, `Report`, and the tests in `src/test`.
+- Also ours (2-Jan-2027, voice briefing): `Talk.start(prompt = ...)` types a message into a new chat, sends it, waits for
+  Claude's answer and only then starts voice mode; `ClaudeScreen.messageBox`, `sendButton`, `answered`; `HelperService.type`
+  (Claude's text boxes only); `UiNode.editable`. The message comes from Kookaburra's `VoiceBrief`, never from the web page.
 - Ours: `ClaudePins` (projects pinned for KK from a chat, fetched by `Pins.java`), `ClaudeTile` (what `BriefingService` uses), `ClaudeApp`, `ClaudeSetup` (the setup screen).
 
 Rules

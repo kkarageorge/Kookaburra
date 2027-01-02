@@ -38,6 +38,7 @@ class AndroidPhone(private val context: Context) : Phone, MusePhone {
     override fun museScreen() = helper?.museScreen() ?: MuseScreen()
     override fun press(node: UiNode) = helper?.press(node) ?: false
     override fun touch(node: UiNode) = helper?.touch(node) ?: false
+    override fun type(node: UiNode, text: String) = helper?.type(node, text) ?: false
 
     override fun goBack() {
         helper?.goBack()

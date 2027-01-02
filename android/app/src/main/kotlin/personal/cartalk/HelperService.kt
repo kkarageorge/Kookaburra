@@ -120,6 +120,7 @@ class HelperService : AccessibilityService() {
                 },
                 state = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) node.stateDescription?.toString().orEmpty() else "",
                 selected = node.isSelected || node.isChecked,
+                editable = node.isEditable,
                 source = node,
             )
             left--
@@ -135,6 +136,20 @@ class HelperService : AccessibilityService() {
 
     fun press(node: UiNode): Boolean =
         (node.source as? AccessibilityNodeInfo)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
+
+    /** Puts [text] in one of Claude's text boxes, never any other app's. */
+    fun type(node: UiNode, text: String): Boolean {
+        val target = node.source as? AccessibilityNodeInfo ?: return false
+        return try {
+            if (!target.refresh() || !target.isClaude || !target.isEditable) return false
+            val args = android.os.Bundle()
+            args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+            target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        } catch (e: RuntimeException) {
+            Report.add("Couldn't type: ${e.javaClass.simpleName}")
+            false
+        }
+    }
 
     /** Gestures are global. Confirm the target still belongs to the active Claude window immediately before tapping. */
     fun touch(node: UiNode): Boolean {

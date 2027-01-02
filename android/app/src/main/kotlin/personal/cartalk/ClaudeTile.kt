@@ -19,6 +19,9 @@ class ClaudeTile(private val context: Context, private val changed: Runnable) {
     private val scope = MainScope()
     private var last = NEW
 
+    /** The message for the voice briefing, loaded by Kookaburra before [BRIEF] is started. Never logged. */
+    var briefing: String? = null
+
     init {
         scope.launch { talk.state.collect { changed.run() } }
         scope.launch { muse.state.collect { changed.run() } }
@@ -28,6 +31,7 @@ class ClaudeTile(private val context: Context, private val changed: Runnable) {
 
     fun items(): List<Item> = listOfNotNull(
         Item(NEW, "Talk to Claude", R.drawable.claude_talk),
+        Item(BRIEF, "Voice briefing", R.drawable.tab_kookaburra),
         Item(CURRENT, "Keep talking", R.drawable.claude_continue),
         Item(MUSE, "Talk to Muse", R.drawable.muse_talk).takeIf { context.app.phone.museInstalled },
     ) + options.pinned.map { Item(PROJECT + it.id, it.name, ClaudePins.icon(context, it)) }
@@ -53,7 +57,7 @@ class ClaudeTile(private val context: Context, private val changed: Runnable) {
     val title: String
         get() = when (phase) {
             Phase.STARTING -> "Opening $who"
-            Phase.TALKING -> state.project?.name ?: "Talking to $who"
+            Phase.TALKING -> if (state.briefing) "Voice briefing" else state.project?.name ?: "Talking to $who"
             else -> "Talk to $who"
         }
 
@@ -61,12 +65,12 @@ class ClaudeTile(private val context: Context, private val changed: Runnable) {
         get() {
             val state = this.state
             return when (state.phase) {
-                Phase.STARTING -> state.project?.name ?: "One moment"
+                Phase.STARTING -> if (state.briefing) "Giving Claude today's briefing" else state.project?.name ?: "One moment"
                 Phase.TALKING -> when (state.activity) {
                     Activity.THINKING -> "Thinking\u2026"
-                    Activity.LISTENING -> "Listening"
+                    Activity.LISTENING -> if (state.briefing) "Say \u201cyep, next\u201d" else "Listening"
                     Activity.SPEAKING -> "Speaking"
-                    null -> "Press pause to stop"
+                    null -> if (state.briefing) "Say \u201cyep, next\u201d to move on" else "Press pause to stop"
                 }
                 else -> state.detail.ifEmpty { "Press play to start" }
             }
@@ -86,6 +90,12 @@ class ClaudeTile(private val context: Context, private val changed: Runnable) {
         if (id == MUSE) {
             last = id
             muse.start()
+            return true
+        }
+        if (id == BRIEF) {
+            val prompt = briefing ?: return false
+            last = id
+            talk.start(fresh = true, prompt = prompt)
             return true
         }
         val project = options.pinned.find { PROJECT + it.id == id }
@@ -112,6 +122,7 @@ class ClaudeTile(private val context: Context, private val changed: Runnable) {
         const val NEW = PREFIX + "new"
         const val CURRENT = PREFIX + "current"
         const val MUSE = PREFIX + "muse"
+        const val BRIEF = PREFIX + "brief"
         const val PROJECT = PREFIX + "project:"
     }
 }

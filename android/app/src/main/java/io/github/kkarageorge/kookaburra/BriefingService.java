@@ -91,7 +91,7 @@ public class BriefingService extends MediaBrowserServiceCompat {
       @Override public void onPlayFromMediaId(String id, Bundle extras) { startFrom(id); }
       @Override public void onPlayFromSearch(String query, Bundle extras) { // "Hey Google, play Kookaburra", or "play Claude (or Muse) on Kookaburra"
         String q = query == null ? "" : query.toLowerCase(java.util.Locale.ROOT);
-        startFrom(q.contains("claude") ? ClaudeTile.NEW : q.contains("muse") ? ClaudeTile.MUSE : ALL);
+        startFrom(q.contains("voice") ? ClaudeTile.BRIEF : q.contains("claude") ? ClaudeTile.NEW : q.contains("muse") ? ClaudeTile.MUSE : ALL);
       }
       @Override public void onPause() { if (claudeShown) claude.stop(); else pause(); }
       @Override public void onStop() { if (claudeShown) claude.stop(); else stopAll(); }
@@ -186,6 +186,7 @@ public class BriefingService extends MediaBrowserServiceCompat {
         Briefing b = Briefing.load(this);
         main.post(() -> brief = b);
         items.add(item(ALL, b.stale ? "Latest briefing" : "Today's briefing", b.dayTitle));
+        items.add(item(ClaudeTile.BRIEF, "Voice briefing", "Claude rings you with it. Say \u201cyep, next\u201d"));
         // tap a point to start from there
         for (int i = 1; i < b.points.size() - 1; i++) items.add(item(POINT + b.points.get(i).id, b.points.get(i).title, i + 1 + " of " + b.points.size()));
       } catch (Api.SignedOut e) {
@@ -252,6 +253,8 @@ public class BriefingService extends MediaBrowserServiceCompat {
   }
 
   private void startFrom(String id) {
+    if (id.equals(ClaudeTile.BRIEF) && !briefLoaded) { loadVoiceBrief(); return; }
+    briefLoaded = false;
     if (id.startsWith(ClaudeTile.PREFIX)) {
       // Claude and Muse both use the microphone: the one that is running closes before the other starts
       if (claude.mustCloseFirst(id)) { claudeShown = true; afterClaude = id; claude.stop(); return; }
@@ -268,6 +271,25 @@ public class BriefingService extends MediaBrowserServiceCompat {
       try {
         Briefing b = Briefing.load(this);
         main.post(() -> { if (mine != request) return; brief = b; briefDay = java.time.LocalDate.now(Briefing.PERTH); points.clear(); points.addAll(b.points); queue(id); speakFromStart(); });
+      } catch (Exception e) {
+        main.post(() -> { if (mine == request) setState(PlaybackStateCompat.STATE_ERROR, e instanceof Api.SignedOut ? e.getMessage() : "Couldn't load your briefing. Check the phone has signal and try again."); });
+      }
+    });
+  }
+
+  private boolean briefLoaded; // the voice briefing's message is ready, so startFrom can go on to Claude
+
+  /** The voice briefing: load today's points and what KK has said about the briefing, then start Claude with them. */
+  private void loadVoiceBrief() {
+    int mine = ++request;
+    if (tts != null) tts.stop();
+    session.setMetadata(new MediaMetadataCompat.Builder().putString(MediaMetadataCompat.METADATA_KEY_TITLE, "Voice briefing")
+        .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Loading today's briefing").putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, art).build());
+    setState(PlaybackStateCompat.STATE_BUFFERING, null);
+    io.execute(() -> {
+      try {
+        String p = VoiceBrief.load(this);
+        main.post(() -> { if (mine != request) return; claude.setBriefing(p); briefLoaded = true; startFrom(ClaudeTile.BRIEF); });
       } catch (Exception e) {
         main.post(() -> { if (mine == request) setState(PlaybackStateCompat.STATE_ERROR, e instanceof Api.SignedOut ? e.getMessage() : "Couldn't load your briefing. Check the phone has signal and try again."); });
       }

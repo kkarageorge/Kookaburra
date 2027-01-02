@@ -10,6 +10,29 @@ import personal.cartalk.core.Talk.Phase
 class TalkTest {
     // ---- starting ----
 
+    @Test fun `voice briefing types the message, sends it, waits for the answer, then starts voice mode`() = drive {
+        phone.claudeIsAssistant = true
+        talk.start(fresh = true, prompt = "Today's briefing")
+        pass(4000)
+        assertEquals("Today's briefing", phone.sent)
+        assertEquals(0, phone.voicePresses)
+        pass(12000)
+        assertTrue(talking)
+        assertTrue(talk.state.value.briefing)
+        assertEquals(1, phone.voicePresses)
+        assertEquals(0, phone.openedAssistant)
+    }
+
+    @Test fun `voice briefing waits for a slow answer`() = drive {
+        phone.replyTime = 30000
+        talk.start(fresh = true, prompt = "Today's briefing")
+        pass(20000)
+        assertEquals(0, phone.voicePresses)
+        assertEquals(Phase.STARTING, phase)
+        pass(25000)
+        assertTrue(talking)
+    }
+
     @Test fun `music on, Claude opens paused, banner gets pressed once`() = drive {
         phone.music = true
         startTalking()
