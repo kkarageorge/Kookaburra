@@ -130,6 +130,13 @@ want "CAR menu tab:claude \[claude:new\] \[claude:current\] \[claude:muse\]$" "a
 step say:testing; want "opened https://claude.ai/code/project/chan_TestProject1" "but still opens by voice"
 want "CAR state=3 title=Talking to Claude" "and talks"
 step pause; want "CAR state=2 title=Testing paused" "and pauses by name"
+# the test of the watch's microphone: an emulator has no watch, so it must open its call, say so, and hang up
+adb shell pm grant $P android.permission.BLUETOOTH_CONNECT
+step watchcall
+want "Watch test: 0 Bluetooth devices for calls" "the watch test opens its call"
+want "Watch test: Android doesn't offer the watch" "and says that there is no watch"
+sleep 2; never "StandIn *: voice on" "without starting Claude"
+adb shell dumpsys telecom | grep -q "State=ACTIVE\|state=ACTIVE" && fail "the call stayed open"
 adb shell pidof $P >/dev/null || fail "app is not running any more"
 echo "Claude check passed"
 for f in claude-setup claude-setup2; do echo "PNG $f $(base64 -w0 $f.png)"; done

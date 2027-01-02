@@ -7,6 +7,8 @@ import android.bluetooth.BluetoothDevice
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -73,6 +75,8 @@ object WatchCall {
     private suspend fun run(context: Context) {
         withTimeoutOrNull(5000) { while (call?.sound == null) delay(200) } ?: return end("Android didn't open the call")
         val call = call ?: return end("The call ended by itself")
+        // the list of devices can arrive a moment after the call opens
+        withTimeoutOrNull(4000) { while (call.sound?.supportedBluetoothDevices.orEmpty().none { it.isWatch(context) }) delay(200) }
         val devices = call.sound?.supportedBluetoothDevices.orEmpty()
         val watch = devices.firstOrNull { it.isWatch(context) }
         Report.add("Watch test: ${devices.size} Bluetooth devices for calls, a watch among them: ${watch != null}")
@@ -85,10 +89,19 @@ object WatchCall {
         val started = withTimeoutOrNull(40000) { talk.state.first { !it.busy || it.phase == personal.cartalk.core.Talk.Phase.TALKING } }
         if (started?.busy != true) return end("Claude didn't start during the call")
         delay(3000)
-        say("Talk into the watch now. Still on the watch: ${if (call.onWatch(context)) "yes" else "no"}")
+        say("Talk into the watch now. Call sound on the watch: ${if (call.onWatch(context)) "yes" else "no"}. Claude's microphone: ${microphone(context)}")
         talk.state.first { !it.busy }
         end("Test over")
     }
+
+    /** Which microphone is in use. Android says so without showing what is recorded, or by which app. */
+    private fun microphone(context: Context) =
+        when (val type = context.getSystemService(AudioManager::class.java).activeRecordingConfigurations.firstOrNull()?.audioDevice?.type) {
+            null -> "closed"
+            AudioDeviceInfo.TYPE_BUILTIN_MIC -> "the phone's"
+            AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLE_HEADSET -> "over Bluetooth"
+            else -> "type $type"
+        }
 
     internal fun opened(new: Call) { call = new }
 
