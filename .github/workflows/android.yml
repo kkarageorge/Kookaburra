@@ -52,9 +52,9 @@ jobs:
           gh release edit android --notes "$NOTES"
           gh release upload android Kookaburra.apk --clobber
           # its own release: the phone's updater takes any .apk it finds in "android"
-          W="The watch button that starts Claude's voice mode on the phone. Install KookaburraWatch.apk on the watch with adb; it needs Kookaburra on the phone.
+          W="Kookaburra for the watch: one push starts Claude's voice mode on the phone. Install KookaburraWatch.apk on the watch with adb; it needs Kookaburra on the phone.
           versionCode: ${{ github.run_number }}"
-          gh release view watch >/dev/null 2>&1 || gh release create watch --latest=false --title "Kookaburra watch button" --notes "$W"
+          gh release view watch >/dev/null 2>&1 || gh release create watch --latest=false --title "Kookaburra for the watch" --notes "$W"
           gh release edit watch --notes "$W"
           gh release upload watch KookaburraWatch.apk --clobber
   # Runs the app on an Android emulator: launches it with a made-up sample briefing, checks what it would
