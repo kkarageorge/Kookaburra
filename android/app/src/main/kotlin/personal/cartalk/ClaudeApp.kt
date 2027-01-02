@@ -58,4 +58,8 @@ private class SavedOptions(context: Context) : Options {
     override var pinned: List<Project>
         get() = Project.load(prefs.getString("pinned", "").orEmpty())
         set(projects) = prefs.edit().putString("pinned", Project.save(projects)).apply()
+
+    override var watch: String?
+        get() = prefs.getString("watch", null)
+        set(id) = prefs.edit().putString("watch", id).apply()
 }

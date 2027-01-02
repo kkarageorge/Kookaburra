@@ -77,4 +77,7 @@ interface Options {
 
     /** Projects on the car's screen, in the order they were pinned. */
     var pinned: List<Project>
+
+    /** What the watch opens: a pinned project's id, "" for a new chat, or null until it was chosen. */
+    var watch: String?
 }

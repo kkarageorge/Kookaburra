@@ -5,9 +5,10 @@ import personal.cartalk.core.Talk.State
 
 /** What the watch shows for a conversation, and how it travels there: three lines, the phase, the big word and the hint. */
 object WatchWords {
-    fun of(state: State): String {
+    /** [about] is the project's name for the screen, if the conversation is in one. */
+    fun of(state: State, about: String? = null): String {
         val (title, hint) = when (state.phase) {
-            Phase.STARTING -> "Opening Claude" to "On your phone"
+            Phase.STARTING -> "Opening Claude" to (about ?: "On your phone")
             Phase.TALKING -> when (state.activity) {
                 Activity.LISTENING -> "Listening"
                 Activity.THINKING -> "Thinking"

@@ -97,6 +97,14 @@ want "opened https://claude.ai/code/project/chan_TestProject1" "the project tile
 want "CAR state=3 title=Talking to Claude .*sub=Testing" "voice mode starts in the project"
 adb logcat -c; adb shell am start -n com.anthropic.claude/testclaude.StandIn --es status Thinking... >/dev/null
 want "CAR state=3 title=Thinking .*sub=Testing" "the car shows when Claude is thinking"
+step watch:stop; want "StandIn *: voice off" "the watch stops a conversation in a project"
+adb shell input keyevent HOME; sleep 2
+step watch:start
+want "WATCH STARTING.Opening Claude.Testing" "the watch names the pinned project it opens"
+want "opened https://claude.ai/code/project/chan_TestProject1" "a push on the watch opens that project"
+want "WATCH TALKING" "and talks"
+step watch:stop; want "StandIn *: voice off" "and stops"
+step claude:project:chan_TestProject1; want "CAR state=3 title=Talking to Claude .*sub=Testing" "the car can start it again"
 step claude:new; want "CAR state=6 title=Switching to a new chat" "another Claude chat closes this one first"
 want "opened https://claude.ai/new" "and then opens"
 want "CAR state=3 title=Talking to Claude" "and talks"

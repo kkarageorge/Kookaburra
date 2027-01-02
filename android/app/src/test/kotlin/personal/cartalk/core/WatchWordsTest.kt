@@ -15,6 +15,12 @@ class WatchWordsTest {
     }
 
     @Test
+    fun saysWhichProjectIsOpening() {
+        assertEquals(listOf("STARTING", "Opening Claude", "On your phone"), words(State(Phase.STARTING)))
+        assertEquals("PMO", WatchWords.of(State(Phase.STARTING), "PMO").split("\n")[2])
+    }
+
+    @Test
     fun errorsDoNotMentionParking() {
         assertEquals("Unlock your phone, then try again", words(State(Phase.PROBLEM, "When parked, unlock your phone, then try again"))[2])
         assertEquals("The Claude app isn't installed. Install it", words(State(Phase.PROBLEM, "The Claude app isn't installed"))[2])
