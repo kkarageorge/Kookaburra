@@ -77,6 +77,7 @@ want "CAR state=6 title=Switching to Muse" "the car says it is switching"
 want "CAR state=3 title=Talking to Muse" "then Muse starts"
 step pause; want "CAR state=2 title=Muse call ended" "and stops"
 # the tab as the car asks for it, now that Muse is installed
+step workday; sleep 1
 step pin; want "\[claude:muse\] \[claude:project:chan_TestProject1" "Muse and a pinned project appear in the car"
 want "CAR rows tab:claude .*\| Testing / null / Projects" "the project has its short name, under a heading"
 step claude:project:chan_TestProject1

@@ -58,6 +58,10 @@ final class ClaudeTest {
         else if (d.equals("pause")) t.pause();
         else if (d.startsWith("say:")) t.playFromSearch(d.substring(4).replace('_', ' '), new Bundle());
         else if (d.equals("drive")) BriefingService.testNewDrive();
+        else if (d.equals("workday")) { // whatever day the check runs on
+          try { CarDay.save(c, new org.json.JSONObject().put("date", java.time.LocalDate.now(Briefing.PERTH).toString()).put("dayType", "workday"), null); }
+          catch (Exception e) { Log.e(T, "workday " + e); }
+        }
         else if (d.equals("week")) { // a day off with a week ahead in it, as on the Sunday night before work
           try {
             String today = java.time.LocalDate.now(Briefing.PERTH).toString();
