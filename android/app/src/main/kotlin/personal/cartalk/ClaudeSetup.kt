@@ -225,10 +225,13 @@ class ClaudeSetup : Activity() {
                 LinearLayout(this).apply {
                     addView(button("Try it") { if (!talk.busy && !app.muse.busy) talk.start(fresh = true, project) })
                     addView(button("Unpin") { pin(app.options.pinned.filter { it.id != project.id }) })
-                    addView(button(if (watched) "Take off watch" else "Use on watch") {
-                        app.options.watch = if (watched) "" else project.id
-                        showPins()
-                    })
+                },
+            )
+            // on its own row: three buttons don't fit the cover screen with larger text
+            pins.addView(
+                button(if (watched) "Take off watch" else "Use on watch") {
+                    app.options.watch = if (watched) "" else project.id
+                    showPins()
                 },
             )
         }
