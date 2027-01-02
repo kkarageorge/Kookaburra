@@ -13,6 +13,8 @@ https://github.com/joshunrau/talk-to-claude. To take a later fix, compare with t
 - Watch (2-Jan-2027): `WatchLink`/`WatchService` start and stop a conversation when the watch app (`android/wear`) asks, and tell it
   the status (`core/WatchWords`). The watch has no microphone or internet permission: the sound is the phone's or its earbuds'.
   It opens the first pinned project, or the one picked with Use on watch in `ClaudeSetup`, or a new chat (`Project.onWatch`).
+  The watch also lists the pinned projects, Carry on and New chat. Work projects stay off it on a day off, as in the car.
+  Dictating through the watch was built and dropped (KK, 2-Jan-2027), see branch `claude/g31-watch-dictation-parked`.
   Same application id and signing key as the phone app, or Google won't pass the messages. Published in its own release, `watch`.
 
 Rules

@@ -25,6 +25,11 @@ object WatchWords {
     /** Muse has the microphone, so Claude can't start. */
     val museOn = "${Phase.PROBLEM.name}\nMuse is on a call\nEnd it first, then tap to try again"
 
+    val projectGone = "${Phase.PROBLEM.name}\nProject not pinned\nPin it again in Kookaburra on your phone"
+
+    /** The chat that is running closes before the next one can start. */
+    fun switching(to: String) = "${Phase.STARTING.name}\nSwitching\n${to.replace('\n', ' ')}"
+
     /** The car's wording, without its reminder to park. */
     private fun plain(error: String) =
         error.replace(Regex("When parked, (.)")) { it.groupValues[1].uppercase() }

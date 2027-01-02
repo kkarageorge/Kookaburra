@@ -10,7 +10,7 @@ import org.json.JSONObject;
 
 /** What kind of day it is for the car menu (2-Jan-2027): no work project on the list on a day off, and "Week ahead" only
  *  when the refresh has written one (Sunday night and the first workday). Kept on the phone so the menu never waits for signal. */
-final class CarDay {
+public final class CarDay {
   private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("carDay", Context.MODE_PRIVATE); }
 
   /** Goes online. True if the menu may look different now. */
@@ -28,7 +28,7 @@ final class CarDay {
     return true;
   }
 
-  static boolean off(Context c) {
+  public static boolean off(Context c) {
     LocalDate today = LocalDate.now(Briefing.PERTH); SharedPreferences p = prefs(c);
     return off(today.toString().equals(p.getString("date", "")) ? p.getString("type", "") : "", today);
   }

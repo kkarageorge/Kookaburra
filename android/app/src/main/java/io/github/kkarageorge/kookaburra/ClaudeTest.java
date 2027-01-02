@@ -57,10 +57,13 @@ final class ClaudeTest {
         if (d.equals("play")) t.play();
         else if (d.equals("pause")) t.pause();
         else if (d.startsWith("say:")) t.playFromSearch(d.substring(4).replace('_', ' '), new Bundle());
-        else if (d.startsWith("watch:")) personal.cartalk.WatchLink.INSTANCE.asked(c, "/talk/" + d.substring(6), words -> {
-          Log.i(T, "WATCH " + words.replace('\n', '|'));
-          return kotlin.Unit.INSTANCE;
-        });
+        else if (d.startsWith("watch:")) { // watch:start, or watch:start:<project>
+          String[] w = d.substring(6).split(":", 2);
+          personal.cartalk.WatchLink.INSTANCE.asked(c, "/talk/" + w[0], w.length < 2 ? "" : w[1], (path, words) -> {
+            Log.i(T, "WATCH " + (path.equals("/talk/list") ? "list " : "") + words.replace('\n', '|'));
+            return kotlin.Unit.INSTANCE;
+          });
+        }
         else if (d.equals("drive")) BriefingService.testNewDrive();
         else if (d.equals("workday")) { // whatever day the check runs on
           try { CarDay.save(c, new org.json.JSONObject().put("date", java.time.LocalDate.now(Briefing.PERTH).toString()).put("dayType", "workday"), null); }
