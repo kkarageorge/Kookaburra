@@ -59,11 +59,14 @@ public class BriefingService extends MediaBrowserServiceCompat {
         // Android Auto can press play by itself when a drive starts: that must never open the microphone.
         // With no conversation on the screen there is nothing to carry on, so it does nothing.
         if (!claudeShown) return;
-        if (claude.getTalking() || android.os.SystemClock.elapsedRealtime() - carConnected > 3000) claude.play();
+        if (claude.getTalking() || !justConnected()) claude.play();
       }
       @Override public void onPlayFromMediaId(String id, Bundle extras) { startFrom(id); }
       @Override public void onPlayFromSearch(String query, Bundle extras) { // "Hey Google, play Kookaburra", or "play Claude (or Muse) on Kookaburra"
-        String q = query == null ? "" : query.toLowerCase(java.util.Locale.ROOT);
+        String q = query == null ? "" : query.toLowerCase(java.util.Locale.ROOT).trim();
+        // 2-Jan-2027 KK: "stop autoplay when the car starts". Android Auto sends an empty search by itself as a drive starts;
+        // a blank search in the first minute after the car connects starts nothing. A spoken "play Claude/Muse/voice briefing" still works.
+        if ((q.isEmpty() || q.equals("kookaburra")) && justConnected()) { android.util.Log.i(TAG, "blank play on connect ignored"); return; }
         startFrom(q.contains("claude") ? ClaudeTile.NEW : q.contains("muse") ? ClaudeTile.MUSE : ClaudeTile.BRIEF);
       }
       @Override public void onPause() { if (claudeShown) claude.stop(); }
@@ -74,6 +77,9 @@ public class BriefingService extends MediaBrowserServiceCompat {
     running = this;
     claude = new ClaudeTile(this, this::claudeChanged);
   }
+
+  /** The first minute after Android Auto connects, when the car presses play or searches by itself. */
+  private boolean justConnected() { return android.os.SystemClock.elapsedRealtime() - carConnected < 60_000; }
 
   @Override public BrowserRoot onGetRoot(@NonNull String pkg, int uid, Bundle hints) {
     if (!CALLERS.contains(pkg) && uid != android.os.Process.myUid() && uid != android.os.Process.SYSTEM_UID) {
