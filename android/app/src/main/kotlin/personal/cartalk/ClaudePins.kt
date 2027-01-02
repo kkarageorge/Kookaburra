@@ -24,6 +24,29 @@ object ClaudePins {
         return true
     }
 
+    /** The short names for the car screen and which projects are work. Unlike the list itself these count every time, by the
+     *  project's id: [Project.name] has to stay exactly as Claude shows it. True if something changed. */
+    @JvmStatic
+    fun describe(context: Context, links: List<String>, labels: List<String>, work: List<Boolean>): Boolean {
+        val prefs = prefs(context)
+        var changed = false
+        val edit = prefs.edit()
+        for (i in links.indices) {
+            val id = Project.from("x", links[i])?.id ?: continue
+            if (prefs.getString("label:$id", "") != labels[i] || prefs.getBoolean("work:$id", false) != work[i]) {
+                changed = true
+                edit.putString("label:$id", labels[i]).putBoolean("work:$id", work[i])
+            }
+        }
+        if (changed) edit.apply()
+        return changed
+    }
+
+    fun label(context: Context, project: Project): String =
+        prefs(context).getString("label:" + project.id, "").orEmpty().ifEmpty { project.name }
+
+    fun isWork(context: Context, project: Project) = prefs(context).getBoolean("work:" + project.id, false)
+
     /** The list's projects first, in its order, then the ones he pinned himself. */
     fun merge(old: List<Project>, sent: List<Project>): List<Project> =
         sent.distinctBy { it.id } + old.filter { pin -> sent.none { it.id == pin.id } }

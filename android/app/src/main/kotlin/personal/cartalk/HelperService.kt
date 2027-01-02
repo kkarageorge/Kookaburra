@@ -33,6 +33,7 @@ class HelperService : AccessibilityService() {
         Report.add("Helper on")
         app.talk.helperChanged()
         app.muse.helperChanged()
+        io.github.kkarageorge.kookaburra.BriefingService.helperChanged()
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
@@ -52,6 +53,7 @@ class HelperService : AccessibilityService() {
         Report.add("Helper off")
         app.talk.helperChanged()
         app.muse.helperChanged()
+        io.github.kkarageorge.kookaburra.BriefingService.helperChanged()
     }
 
     override fun onInterrupt() {}

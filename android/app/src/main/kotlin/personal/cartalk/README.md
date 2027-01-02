@@ -9,7 +9,7 @@ https://github.com/joshunrau/talk-to-claude. To take a later fix, compare with t
 - Also ours (2-Jan-2027, voice briefing): `Talk.start(prompt = ...)` types a message into a new chat, sends it, waits for
   Claude's answer and only then starts voice mode; `ClaudeScreen.messageBox`, `sendButton`, `answered`; `HelperService.type`
   (Claude's text boxes only); `UiNode.editable`. The message comes from Kookaburra's `VoiceBrief`, never from the web page.
-- Ours: `ClaudePins` (projects pinned for KK from a chat, fetched by `Pins.java`), `ClaudeTile` (what `BriefingService` uses), `ClaudeApp`, `ClaudeSetup` (the setup screen).
+- Ours: `ClaudePins` (projects pinned for KK from a chat, fetched by `Pins.java`, with short names for the car), `core/CarWords` (the words on the conversation screen, and project names by voice), `ClaudeTile` (what `BriefingService` uses), `ClaudeApp`, `ClaudeSetup` (the setup screen).
 
 Rules
 - `HelperService` is an accessibility service. It must only ever read or press the Claude app
@@ -19,3 +19,7 @@ Rules
   the top right of the chat; `core/MuseScreen.kt` finds it by wording. Muse has no Android Auto support, link or shortcut of its own.
   Claude and Muse never run at once. If a button isn't recognised, the report lists what was there.
 - It finds Claude's buttons by their English wording (`core/ClaudeScreen.kt`). A Claude update can break that.
+- The car menu (2-Jan-2027): Briefing tab (Today's briefing, and Week ahead when the refresh wrote one), then Talk. The big word on the
+  conversation screen is the status. Play after a pause carries the same chat on. Work projects are left off the list on a day off
+  (`CarDay`), but still open by voice. Short names and the work mark come from Supabase, never from this repository.
+  Muse's icon is read from the Muse app on the phone; `muse_talk` is only the stand-in.

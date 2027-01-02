@@ -12,12 +12,13 @@ import android.widget.TextView;
 /** Shows the button wording that core/ClaudeScreen.kt looks for: home, a project's page, voice mode, and the paused banner. */
 public class StandIn extends Activity {
   private LinearLayout page;
+  private TextView status;
 
   @Override protected void onCreate(Bundle b) { super.onCreate(b); page = new LinearLayout(this); page.setOrientation(LinearLayout.VERTICAL); page.setGravity(Gravity.TOP); page.setPadding(20, 40, 20, 200); setContentView(page); go(getIntent()); }
   @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); go(i); }
 
   private void go(Intent i) {
-    if (i.hasExtra("status")) { page.addView(label(i.getStringExtra("status")), 0); Log.i("StandIn", "status " + i.getStringExtra("status")); return; }
+    if (i.hasExtra("status")) { if (status != null) page.removeView(status); status = label(i.getStringExtra("status")); page.addView(status, 0); Log.i("StandIn", "status " + i.getStringExtra("status")); return; }
     if (i.getBooleanExtra("banner", false)) { voice(true); return; }
     String link = i.getDataString();
     if (link == null && page.getChildCount() > 0) return; // brought to the front again

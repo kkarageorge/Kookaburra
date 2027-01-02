@@ -37,6 +37,12 @@ final class ClaudeTest {
           @Override public void onChildrenLoaded(String parent, List<MediaBrowserCompat.MediaItem> items) {
             StringBuilder b = new StringBuilder();
             for (MediaBrowserCompat.MediaItem i : items) b.append(" [").append(i.getMediaId()).append("]");
+            StringBuilder w = new StringBuilder(); // what the rows say
+            for (MediaBrowserCompat.MediaItem i : items) {
+              Bundle x = i.getDescription().getExtras();
+              w.append(" | ").append(i.getDescription().getTitle()).append(" / ").append(i.getDescription().getSubtitle()).append(" / ").append(x == null ? null : x.getString(BriefingService.GROUP));
+            }
+            Log.i(T, "CAR rows " + parent + w);
             Log.i(T, "CAR menu " + parent + b);
           }
         });
@@ -50,9 +56,23 @@ final class ClaudeTest {
         MediaControllerCompat.TransportControls t = buttons.getTransportControls();
         if (d.equals("play")) t.play();
         else if (d.equals("pause")) t.pause();
+        else if (d.startsWith("say:")) t.playFromSearch(d.substring(4).replace('_', ' '), new Bundle());
+        else if (d.equals("drive")) BriefingService.testNewDrive();
+        else if (d.equals("workday")) { // whatever day the check runs on
+          try { CarDay.save(c, new org.json.JSONObject().put("date", java.time.LocalDate.now(Briefing.PERTH).toString()).put("dayType", "workday"), null); }
+          catch (Exception e) { Log.e(T, "workday " + e); }
+        }
+        else if (d.equals("week")) { // a day off with a week ahead in it, as on the Sunday night before work
+          try {
+            String today = java.time.LocalDate.now(Briefing.PERTH).toString();
+            CarDay.save(c, new org.json.JSONObject().put("date", today).put("dayType", "dayoff"),
+                new org.json.JSONObject("{\"date\":\"" + today + "\",\"points\":[{\"id\":\"week-ahead\",\"title\":\"Week ahead\",\"say\":\"x\"}]}"));
+            BriefingService.claudePinsChanged();
+          } catch (Exception e) { Log.e(T, "week " + e); }
+        }
         else if (d.equals("setup")) a.startActivity(new Intent(a, personal.cartalk.ClaudeSetup.class));
         else if (d.equals("pin")) {
-          try { Pins.use(c, new org.json.JSONObject("{\"number\":1,\"items\":[{\"name\":\"Test Project\",\"link\":\"https://claude.ai/code/project/chan_TestProject1\",\"icon\":\"ghost\"},{\"name\":\"Not a project\",\"link\":\"https://example.com/x\"}]}")); }
+          try { Pins.use(c, new org.json.JSONObject("{\"number\":1,\"items\":[{\"name\":\"Test Project\",\"link\":\"https://claude.ai/code/project/chan_TestProject1\",\"icon\":\"ghost\",\"label\":\"Testing\",\"work\":true},{\"name\":\"Not a project\",\"link\":\"https://example.com/x\"}]}")); }
           catch (Exception e) { Log.e(T, "pins " + e); }
         } else t.playFromMediaId(d, new Bundle());
       }

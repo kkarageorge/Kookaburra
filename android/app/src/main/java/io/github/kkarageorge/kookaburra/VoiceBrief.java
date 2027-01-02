@@ -23,9 +23,38 @@ final class VoiceBrief {
     return build(b, speech, prefs, LocalDate.now(Briefing.PERTH));
   }
 
+  /** The week ahead on its own (Sunday night and the first workday), told the same way. */
+  static String loadWeek(Context c) throws Exception {
+    return buildWeek(Api.doc(c, "kb-briefing", "today"), Api.doc(c, "kb-speech", "today"), Api.doc(c, "kb-speech", "prefs"), LocalDate.now(Briefing.PERTH));
+  }
+
+  static String buildWeek(JSONObject d, JSONObject speech, JSONObject prefs, LocalDate today) {
+    Briefing b = new Briefing();
+    if (speech != null && today.toString().equals(speech.optString("date"))) {
+      JSONArray sp = speech.optJSONArray("points");
+      for (int i = 0; sp != null && i < sp.length(); i++) {
+        JSONObject x = sp.optJSONObject(i);
+        if (CarDay.isWeek(x) && !x.optString("say").trim().isEmpty()) b.points.add(new Briefing.Point(x.optString("id"), "The week in short", stop(Briefing.clean(x.optString("say")))));
+      }
+    }
+    boolean off = d != null && "dayoff".equals(d.optString("dayType"));
+    JSONArray wk = d == null ? null : d.optJSONArray("week"); Map<String, StringBuilder> days = new java.util.LinkedHashMap<>();
+    for (int i = 0; wk != null && i < wk.length(); i++) {
+      JSONObject x = wk.optJSONObject(i); if (x == null || x.optString("title").isEmpty()) continue;
+      if (off && ("lor".equals(x.optString("cal")) || "petrelis".equals(x.optString("cal")))) continue;
+      String day = Briefing.clean(x.optString("day")), at = Briefing.clean(x.optString("time")), where = Briefing.clean(x.optString("where"));
+      StringBuilder s = days.computeIfAbsent(day, k -> new StringBuilder());
+      s.append(s.length() == 0 ? "" : "; ").append(Briefing.clean(x.optString("title"))).append(at.isEmpty() ? "" : " at " + at).append(where.isEmpty() ? "" : " (" + where + ")");
+    }
+    for (Map.Entry<String, StringBuilder> e : days.entrySet()) b.points.add(new Briefing.Point("day", e.getKey(), stop(e.getValue().toString())));
+    return build(b, speech, prefs, today, true);
+  }
+
   private static String stop(String s) { return s.matches(".*[.?!]") ? s : s + "."; }
 
-  static String build(Briefing b, JSONObject speech, JSONObject prefs, LocalDate today) {
+  static String build(Briefing b, JSONObject speech, JSONObject prefs, LocalDate today) { return build(b, speech, prefs, today, false); }
+
+  private static String build(Briefing b, JSONObject speech, JSONObject prefs, LocalDate today, boolean week) {
     Map<String, String> more = new HashMap<>();
     JSONArray sp = speech == null ? null : speech.optJSONArray("points");
     for (int i = 0; sp != null && i < sp.length(); i++) {
@@ -34,7 +63,7 @@ final class VoiceBrief {
     }
     String day = today.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH);
     StringBuilder s = new StringBuilder();
-    s.append("This is my Kookaburra briefing for ").append(day).append(' ').append(today.getDayOfMonth()).append(' ')
+    s.append(week ? "This is the week ahead from my Kookaburra briefing. Only the week ahead, not today's to-dos. Today is " : "This is my Kookaburra briefing for ").append(day).append(' ').append(today.getDayOfMonth()).append(' ')
         .append(today.getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH)).append(". I'll hear it in voice mode while I drive to work, ")
         .append("so talk like a colleague giving me a quick call with the rundown, not like a list.\n\n")
         .append("How it works:\n")
@@ -64,7 +93,7 @@ final class VoiceBrief {
       String m = more.get(p.id);
       if (m != null) s.append("   More if asked: ").append(m).append('\n');
     }
-    if (n == 0) s.append("(Nothing in today's briefing yet. Tell me that, and ask if there's anything I want to talk through.)\n");
+    if (n == 0) s.append("(Nothing in " + (week ? "the week ahead" : "today's briefing") + " yet. Tell me that, and ask if there's anything I want to talk through.)\n");
     if (b.stale) s.append("\nThis briefing is from ").append(b.dayTitle).append(", not today. Say so first.\n");
     s.append("\nReply to this message with just the word: Ready. Then I'll switch on voice mode and say morning, and you start with topic 1.");
     return s.toString();
