@@ -71,6 +71,8 @@ final class VoiceBrief {
         .append("- \"Yep\", \"next\", \"OK\", \"skip\" or \"got it\" means go straight to the next topic, with no recap. If I talk over you, stop and do what I said.\n")
         .append("- If I ask for more, or ask a question, answer from the \"More if asked\" notes first, so it's quick. Only look things up if the notes don't cover it. Then wait for my next.\n")
         .append("- \"Back\" or \"again\" means the previous topic or the same one again. \"That's enough\", \"stop\" or \"done\" means wrap up in one line.\n")
+        .append("- I may pause you: voice mode closes and opens again later in this same chat. Whatever I say first after that, even just \"hi\", carry on from where we stopped: ")
+        .append("if you were cut off in the middle of a topic, finish that one briefly, otherwise go to the next. Don't start over, and don't ask where we were.\n")
         .append("- I'm driving: nothing for me to read or look at, no long lists, at most two numbers in a go, and no links.\n")
         .append("- Others may be in the car: never say household money figures, account balances, Petrelis financials, or anything about health or relationships.\n");
     JSONArray notes = prefs == null ? null : prefs.optJSONArray("notes");
